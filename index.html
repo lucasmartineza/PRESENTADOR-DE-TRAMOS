@@ -192,7 +192,7 @@ html,body{height:100%}body{overflow:hidden}
     <fieldset><legend>Estilo</legend>
       <label for="fAccent">Color de acento<input type="color" id="fAccent"></label>
       <label for="fDur">Duración del video<select id="fDur"><option value="0">Automática, según el tramo</option><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60">60 segundos</option><option value="90">90 segundos</option></select></label>
-      <label for="fLook">Plantilla<select id="fLook"><option value="topo">Noche topográfica</option><option value="plano">Plano (sin relieve)</option><option value="tech">Tech alambre</option><option value="cartoon">Montañas cartoon</option><option value="low">Low poly</option></select></label>
+      <label for="fLook">Plantilla<select id="fLook"><option value="topo">Noche topográfica</option><option value="plano">Plano (sin relieve)</option><option value="tech">Tech alambre</option><option value="cartoon">Montañas cartoon</option><option value="low">Low poly</option><option value="sat">Satelital (ortofoto)</option></select></label>
       <label for="fMode">Fondo<select id="fMode"><option value="dark">Oscuro</option><option value="light">Claro</option><option value="custom">Personalizado</option></select></label>
       <label for="fEx">Relieve<select id="fEx"><option value="1.5">Ampliado ×1,5</option><option value="2.5">Ampliado ×2,5</option><option value="4">Ampliado ×4</option></select></label>
     </fieldset>
@@ -202,7 +202,7 @@ html,body{height:100%}body{overflow:hidden}
       <label for="fBgTex">Textura del fondo<select id="fBgTex"><option value="ninguna">Sin textura</option><option value="grano">Grano</option><option value="papel">Papel</option><option value="concreto">Concreto</option><option value="puntos">Trama de puntos</option><option value="diagonales">Líneas diagonales</option><option value="carbono">Fibra de carbono</option><option value="topografico">Curvas topográficas</option></select></label>
       <label for="fBg1">Color de fondo 1<input type="color" id="fBg1" value="#0a0a0c"></label>
       <label for="fBg2">Color de fondo 2<input type="color" id="fBg2" value="#1d2d52"></label>
-      <label for="fCam">Cámara<select id="fCam"><option value="orbita">Órbita que acompaña</option><option value="cenital">Cenital (desde arriba)</option><option value="persecucion">Persecución baja</option><option value="iso">Isométrica fija</option></select></label>
+      <label for="fCam">Cámara<select id="fCam"><option value="orbita">Órbita que acompaña</option><option value="cenital">Cenital (desde arriba)</option><option value="persecucion">Persecución baja</option><option value="iso">Isométrica fija</option><option value="orto">Ortográfica (sin perspectiva)</option></select></label>
       <label for="fTrace">Trazo del recorrido<select id="fTrace"><option value="cinta">Cinta</option><option value="fino">Línea fina</option><option value="neon">Neón con brillo</option><option value="cortina">Cortina hasta el suelo</option></select></label>
       <div class="row"><span class="hintx">Efectos:</span><label class="chk" for="fx_grano"><input type="checkbox" id="fx_grano"> Grano</label><label class="chk" for="fx_vineta"><input type="checkbox" id="fx_vineta"> Viñeta</label><label class="chk" for="fx_scan"><input type="checkbox" id="fx_scan"> Líneas de escaneo</label><label class="chk" for="fx_grilla"><input type="checkbox" id="fx_grilla"> Grilla</label></div>
     </fieldset>
@@ -272,7 +272,7 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const $=id=>document.getElementById(id);
 
 // ---------- plantillas visuales ----------
-const LOOKS={topo:'Noche topográfica',plano:'Plano (sin relieve)',tech:'Tech alambre',cartoon:'Montañas cartoon',low:'Low poly'};
+const LOOKS={topo:'Noche topográfica',plano:'Plano (sin relieve)',tech:'Tech alambre',cartoon:'Montañas cartoon',low:'Low poly',sat:'Satelital (ortofoto)'};
 function makeLook(id,mode){const D=mode!=='light';id=LOOKS[id]?id:'topo';
   const base=D?{bg:0x0a0a0c,bgr:'10,10,12',pnr:'13,13,15',act:'rgba(34,35,40,.94)',ink:'#fff',inkr:'255,255,255',dim:'#a7abb2',dim2:'#c9cdd3',lnr:'201,205,211',lnr2:'167,171,178',link:0xc9cdd3}
              :{bg:0xf1f0ec,bgr:'241,240,236',pnr:'255,255,255',act:'rgba(226,226,222,.96)',ink:'#16171a',inkr:'22,23,26',dim:'#5d6168',dim2:'#3a3d42',lnr:'60,62,68',lnr2:'90,94,100',link:0x5d6168};
@@ -282,9 +282,11 @@ function makeLook(id,mode){const D=mode!=='light';id=LOOKS[id]?id:'topo';
   if(id==='tech'){L.terr='wire';L.ramp=[[0,[0,0,0]],[1,[255,255,255]]];L.cOp=0;L.bg=D?0x04070b:0xf3f6fa;L.bgr=D?'4,7,11':'243,246,250';L.fill=D?0x04070b:0xf3f6fa;L.wire=D?0x2ee6ff:0x0b5bd3;L.wireOp=D?.8:.7;L.skirt=D?0x0a1a24:0xdbe6f2}
   if(id==='cartoon'){L.ramp=[[0,[70,118,62]],[.3,[98,140,70]],[.55,[160,146,100]],[.75,[128,102,80]],[.9,[150,144,138]],[1,[246,246,242]]];L.cOp=.35;L.contour=D?0xffffff:0x3b3020;L.skirt=0x5a3f2b;L.amb=.42;L.sun=.95}
   if(id==='low'){L.terr='low';L.ramp=D?[[0,[46,64,70]],[.45,[84,110,108]],[.8,[150,160,150]],[1,[226,230,224]]]:[[0,[120,142,118]],[.45,[166,170,134]],[.8,[188,168,140]],[1,[236,234,228]]];L.cOp=0;L.skirt=D?0x1d2a2e:0x9c8c74;L.amb=D?.42:.36;L.sun=D?1.25:1.05}
+  if(id==='sat'){L.terr='sat';L.cOp=0;L.amb=.62;L.sun=.62;L.skirt=D?0x2a241c:0x8a7a62;L.ramp=[[0,[60,70,50]],[1,[200,190,170]]]}
   return L}
 let LK=makeLook('topo','dark');
 function terrainMesh(tg,pos,col,MX,MY){const L=LK;
+  if(L.terr==='sat'){if(SAT.canvas){const uv=new Float32Array(MX*MY*2);for(let j=0;j<MY;j++)for(let i=0;i<MX;i++){const k=j*MX+i;uv[k*2]=i/(MX-1);uv[k*2+1]=1-j/(MY-1)}tg.setAttribute('uv',new THREE.BufferAttribute(uv,2));const tx=new THREE.CanvasTexture(SAT.canvas);tx.anisotropy=8;return new THREE.Mesh(tg,new THREE.MeshLambertMaterial({map:tx}))}return new THREE.Mesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}))}
   if(L.terr==='flat')return new THREE.Mesh(tg,new THREE.MeshBasicMaterial({vertexColors:true}));
   if(L.terr==='low'){const s=4,cols=Math.floor((MX-1)/s),rows=Math.floor((MY-1)/s),P=[],C=[],v=(i,j)=>Math.min(MY-1,j*s)*MX+Math.min(MX-1,i*s);
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=v(i,j),b=v(i+1,j),c=v(i,j+1),d=v(i+1,j+1);for(const tri of(((i+j)&1)?[[a,c,b],[b,c,d]]:[[a,c,d],[a,d,b]])){let r=0,g=0,bb=0;for(const k of tri){P.push(pos[k*3],pos[k*3+1],pos[k*3+2]);r+=col[k*3];g+=col[k*3+1];bb+=col[k*3+2]}for(let n=0;n<3;n++)C.push(r/3,g/3,bb/3)}}
@@ -513,6 +515,7 @@ function traceRange(tb,n){if(tb.g)tb.g.geometry.setDrawRange(0,n);if(tb.cu)tb.cu
 function camAdj(az,el,d,f,hd){const m=HS.cam||'orbita';
   if(m==='cenital')return{az:az*.12,el:1.3,d:d*1.1,fov:32};
   if(m==='iso')return{az:-.785+az*.06,el:.64,d,fov:32};
+  if(m==='orto')return{az:-.785+az*.05,el:.62,d:d*8.2,fov:4};
   if(m==='persecucion')return{az,el,d,fov:32+26*f};
   return{az,el,d,fov:32}}
 function camLift(cam,d,terr){if(HS.cam!=='persecucion'){const gy=terr(cam.position.x,cam.position.z)+d*.12;if(cam.position.y<gy)cam.position.y=gy;return}
@@ -538,6 +541,22 @@ function applyStyle(id){const S=STYLES[id];if(!S)return;const set=(k,v)=>{const 
   set('fLook',S.look);set('fBgTex',S.tex||'ninguna');set('fBgKind',S.bg[0]);set('fBg1',S.bg[1]);set('fBg2',S.bg[2]);set('fMode','custom');set('fAccent',S.acc);set('fFontT',S.ft);set('fFontB',S.fb);set('fLayout',S.layout);set('fIcons',S.icons);set('fMarks',S.marks);set('fMarker',S.marker);
   set('fBox',S.box);set('fMat',S.mat);set('fAnim',S.anim);set('fTrace',S.trace);set('fCam',S.cam);for(const f of['grano','vineta','scan','grilla']){const e=$('fx_'+f);if(e)e.checked=S.fx.includes(f)}syncBgUI()}
 function syncBgUI(){const k=($('fBgKind')||{}).value;const b2=$('fBg2');if(b2)b2.closest('label').style.opacity=k==='solido'?.4:1}
+
+// ---------- imagen satelital (ortofoto) sobre el relieve ----------
+const SAT={key:null,canvas:null};
+const SAT_URL=(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x;
+async function loadSat(b){const[la0,la1,lo0,lo1]=b,key=b.join(',');if(SAT.key===key&&SAT.canvas)return true;SAT.key=null;SAT.canvas=null;
+  const mx=lo=>(lo+180)/360,my=la=>{const s=Math.sin(la*Math.PI/180);return .5-Math.log((1+s)/(1-s))/(4*Math.PI)};
+  let z=16;while(z>8&&(mx(lo1)-mx(lo0))*256*2**z>2600)z--;
+  const n=2**z,x0=Math.floor(mx(lo0)*n),x1=Math.floor(mx(lo1)*n),y0=Math.floor(my(la1)*n),y1=Math.floor(my(la0)*n),tiles=[];
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)tiles.push([x,y]);
+  const C=document.createElement('canvas');C.width=(x1-x0+1)*256;C.height=(y1-y0+1)*256;const cx=C.getContext('2d');let ok=0;
+  await Promise.race([Promise.all(tiles.map(([x,y])=>new Promise(r=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{cx.drawImage(im,(x-x0)*256,(y-y0)*256);ok++}catch(e){}r()};im.onerror=()=>r();im.src=SAT_URL(z,x,y)}))),new Promise(r=>setTimeout(r,25000))]);
+  if(ok<tiles.length*.6)return false;
+  const KXm=111320*Math.cos((la0+la1)/2*Math.PI/180),wm=(lo1-lo0)*KXm,hm=(la1-la0)*110540;let W=2048,H=Math.round(W*hm/wm);if(H>2048){W=Math.round(W*2048/H);H=2048}
+  const O=document.createElement('canvas');O.width=W;O.height=H;const ox=O.getContext('2d'),sx0=(mx(lo0)*n-x0)*256,sw=(mx(lo1)-mx(lo0))*n*256;
+  try{for(let r=0;r<H;r++){const la=la1-(r+.5)/H*(la1-la0),sy=(my(la)*n-y0)*256;ox.drawImage(C,sx0,sy,sw,1,0,r,W,1)}ox.getImageData(0,0,1,1)}catch(e){return false}
+  SAT.key=key;SAT.canvas=O;return true}
 
 function boot(TR,WX,CFG){LK=lookFor(CFG);HS=CFG.hs||HS;
 const [LA0,LA1,LO0,LO1]=TR.bbox,LAC=(LA0+LA1)/2,LOC=(LO0+LO1)/2,KX=111320*Math.cos(LAC*Math.PI/180),KY=110540;
@@ -716,7 +735,7 @@ function frame(){
   scene.fog.near=Math.max(34,d*1.5);scene.fog.far=Math.max(110,d*4);
   {const lv=layoutView(V,o,FW,FH);cam.setViewOffset(FW,FH,lv?lv.x:(V?0:FW*.13*o),lv?lv.y:FH*(V?.02+.13*o:.1),FW,FH)}
   const tx0=cxm*KM*follow,tz0=-cym*KM*follow,ty0=(W.cy+(yOf(chm)-W.cy)*follow)*root.scale.y,fb=Math.max(0,1-Math.min(FINM,1100)/2/T.total),[fx,fy]=posAt(fb),tx=tx0+(fx*KM-tx0)*zf,tz=tz0+(-fy*KM-tz0)*zf,ty=ty0+(yOf(elevAt(fb))*root.scale.y-ty0)*zf;
-  let LX=tx,LY=ty,LZ=tz;{const Q=camAdj(az,el,d,near,null);cam.position.set(tx+Math.sin(Q.az)*Math.cos(Q.el)*Q.d,ty+Math.sin(Q.el)*Q.d,tz+Math.cos(Q.az)*Math.cos(Q.el)*Q.d);if(HS.cam==='persecucion'&&near>0){if(!W.rail)W.rail=makeRail(T);let qs=0;for(let k=-6;k<=6;k++)qs+=progAt(t+k*.25);const R=railCam(W.rail,qs/13,d*.68,KM,h=>yOf(h)*root.scale.y),f=near*near*(3-2*near);cam.position.x+=(R.p[0]-cam.position.x)*f;cam.position.y+=(R.p[1]-cam.position.y)*f;cam.position.z+=(R.p[2]-cam.position.z)*f;LX+=(R.t[0]-LX)*f;LY+=(R.t[1]-LY)*f;LZ+=(R.t[2]-LZ)*f}if(cam.fov!==Q.fov){cam.fov=Q.fov;cam.updateProjectionMatrix()}}camLift(cam,d,(x,z)=>yOf(terrAt(x/KM,-z/KM))*root.scale.y);cam.lookAt(LX,LY,LZ);
+  let LX=tx,LY=ty,LZ=tz;{const Q=camAdj(az,el,d,near,null);if(Q.d!==d){scene.fog.near*=Q.d/d;scene.fog.far*=Q.d/d}cam.position.set(tx+Math.sin(Q.az)*Math.cos(Q.el)*Q.d,ty+Math.sin(Q.el)*Q.d,tz+Math.cos(Q.az)*Math.cos(Q.el)*Q.d);if(HS.cam==='persecucion'&&near>0){if(!W.rail)W.rail=makeRail(T);let qs=0;for(let k=-6;k<=6;k++)qs+=progAt(t+k*.25);const R=railCam(W.rail,qs/13,d*.68,KM,h=>yOf(h)*root.scale.y),f=near*near*(3-2*near);cam.position.x+=(R.p[0]-cam.position.x)*f;cam.position.y+=(R.p[1]-cam.position.y)*f;cam.position.z+=(R.p[2]-cam.position.z)*f;LX+=(R.t[0]-LX)*f;LY+=(R.t[1]-LY)*f;LZ+=(R.t[2]-LZ)*f}if(cam.fov!==Q.fov){cam.fov=Q.fov;cam.updateProjectionMatrix()}{const sk=Math.tan(cam.fov*Math.PI/360)/Math.tan(16*Math.PI/180),k0=(FMT!=='h'?.6:1)*sk;for(const m of W.marks)m.sp.scale.set(.125*k0,.039*k0,1)}}camLift(cam,d,(x,z)=>yOf(terrAt(x/KM,-z/KM))*root.scale.y);cam.lookAt(LX,LY,LZ);
   for(const g of signs){g.rotation.y=Math.atan2(cam.position.x-g.position.x,cam.position.z-g.position.z);g.scale.setScalar(clamp(cam.position.distanceTo(g.position)/9,1,2.4))}
   if(CMP&&ZF>.02){cam.updateMatrixWorld();const v=new THREE.Vector3();for(const q of CS){W.carM[q.i].getWorldPosition(v);v.project(cam);q.sx=(v.x+1)/2*FW;q.sy=(1-v.y)/2*FH}}
   renderer.render(scene,cam);
@@ -733,7 +752,7 @@ function drawHud(t,p,h,o){const V=FMT!=='h',s=slopeAt(p);
       const gs='+'+(Math.round(o.gapT*10)/10).toFixed(1),g=o.done?(o.c.T===CARS[0].T?fmtT(c.T):gs):(o.lead?'LÍDER':ZF>.5?gs+' s  ·  '+Math.round(o.gapM)+' m':gs);tx(g,rx+rw-16,b,F(700,fs),o.lead||(o.done&&o.c.T===CARS[0].T)?ACC:LK.ink,'right')}}}
   const a=smooth(TL.end-.7,TL.end,t),B0=CMP?RES:SUMMARY,rows=SHOWWX&&WXROW?B0.concat(WXROW):B0;
   HUD(px,{t,glc,sq:FMT==='s',w:FW,h:FH,V,acc:ACC,dim:CMP&&ZF>.02?.14*ZF:0,kick:(TR.rally||'').toUpperCase(),title:TR.pe||'',sub:(TR.name||'').toUpperCase(),stats,list,listW:500,
-    profile:(W2,H2)=>drawProfile(p,W2,H2),legend:(LK.exMul<.1?'MAPA PLANO':'RELIEVE AMPLIADO ×'+es(CFG.ex,1))+(CMP?'  ·  POSICIONES INTERMEDIAS ILUSTRATIVAS':'  ·  CURVAS DE NIVEL CADA 50 M'),
+    profile:(W2,H2)=>drawProfile(p,W2,H2),legend:(LK.terr==='sat'&&SAT.canvas?'IMAGEN: ESRI, MAXAR, EARTHSTAR GEOGRAPHICS  ·  ':'')+(LK.exMul<.1?'MAPA PLANO':'RELIEVE AMPLIADO ×'+es(CFG.ex,1))+(CMP?'  ·  POSICIONES INTERMEDIAS ILUSTRATIVAS':'  ·  CURVAS DE NIVEL CADA 50 M'),
     cardN:rows.length,cat:INST[0],catPlate:CFG.catPlate,sp:spImg,spName:TR.sponsor,spPlate:CFG.sponsorPlate,presenta:CFG.presenta,card:a>0?{head:CMP?'RESULTADO DEL TRAMO':'RESUMEN DEL TRAMO',rows,a}:null});
   if(CMP&&ZF>.3){px.globalAlpha=smooth(.3,.9,ZF);CS.forEach((q,k)=>{if(q.sx==null)return;const lab='#'+q.c.n+(q.done||q.gapM<.5?'':'   '+Math.round(q.gapM)+' m'),fs=V?26:23;px.font=F(700,fs);const lw=px.measureText(lab).width+22,lx=k%2?q.sx-lw-20:q.sx+20,ly=q.sy-fs*.75;px.fillStyle='rgba('+LK.pnr+',.88)';px.fillRect(lx,ly,lw,fs*1.5);px.fillStyle=q.c.color;px.fillRect(k%2?lx+lw-5:lx,ly,5,fs*1.5);tx(lab,lx+11,ly+fs*1.08,F(700,fs),LK.ink)});px.globalAlpha=1}
 }
@@ -988,7 +1007,7 @@ function frame(){
   {const ca=smooth(TL.end-1.6,TL.end,t);const lv=layoutView(V,o,FW,FH);cam.setViewOffset(FW,FH,lv?lv.x:(V?0:FW*(.13*o+.1*ca*ca*(3-2*ca))),lv?lv.y:FH*(V?.02+.07*o:.1),FW,FH)}
   if(CAMFREE()&&CUR>=0&&HS.cam!=='persecucion'){const r=TRS[CUR],dx=lerpA(r.S.X,r.T,r.p)-C.x,dy=lerpA(r.S.Y,r.T,r.p)-C.y,dist=Math.hypot(dx,dy),lim=d/KM*(V?.16:.2);if(dist>lim*.5){const kk=smooth(lim*.5,lim*1.5,dist)*(dist-lim*.5)/dist;C.x+=dx*kk;C.y+=dy*kk}}
   const tx0=C.x*KM,tz0=-C.y*KM,ty0=yOf(C.h)*root.scale.y;
-  let LX=tx0,LY=ty0,LZ=tz0;{const rr=CUR>=0?TRS[CUR]:null,ff=s&&s.ty==='draw'?smooth(s.t0,s.t0+1.2,t)*(1-smooth(s.t1-1.2,s.t1,t)):0,Q=camAdj(az,el,d,ff,null);cam.position.set(tx0+Math.sin(Q.az)*Math.cos(Q.el)*Q.d,ty0+Math.sin(Q.el)*Q.d,tz0+Math.cos(Q.az)*Math.cos(Q.el)*Q.d);if(HS.cam==='persecucion'&&rr&&ff>0){if(!rr.rail)rr.rail=makeRail(rr.T);let qs=0;for(let k=-6;k<=6;k++)qs+=progK(rr,t+k*.25);const R=railCam(rr.rail,qs/13,d*.68,KM,h=>yOf(h)*root.scale.y),f=ff;cam.position.x+=(R.p[0]-cam.position.x)*f;cam.position.y+=(R.p[1]-cam.position.y)*f;cam.position.z+=(R.p[2]-cam.position.z)*f;LX+=(R.t[0]-LX)*f;LY+=(R.t[1]-LY)*f;LZ+=(R.t[2]-LZ)*f}if(cam.fov!==Q.fov){cam.fov=Q.fov;cam.updateProjectionMatrix()}}camLift(cam,d,(x,z)=>yOf(terrAt(x/KM,-z/KM))*root.scale.y);cam.lookAt(LX,LY,LZ);
+  let LX=tx0,LY=ty0,LZ=tz0;{const rr=CUR>=0?TRS[CUR]:null,ff=s&&s.ty==='draw'?smooth(s.t0,s.t0+1.2,t)*(1-smooth(s.t1-1.2,s.t1,t)):0,Q=camAdj(az,el,d,ff,null);if(Q.d!==d){scene.fog.near*=Q.d/d;scene.fog.far*=Q.d/d}cam.position.set(tx0+Math.sin(Q.az)*Math.cos(Q.el)*Q.d,ty0+Math.sin(Q.el)*Q.d,tz0+Math.cos(Q.az)*Math.cos(Q.el)*Q.d);if(HS.cam==='persecucion'&&rr&&ff>0){if(!rr.rail)rr.rail=makeRail(rr.T);let qs=0;for(let k=-6;k<=6;k++)qs+=progK(rr,t+k*.25);const R=railCam(rr.rail,qs/13,d*.68,KM,h=>yOf(h)*root.scale.y),f=ff;cam.position.x+=(R.p[0]-cam.position.x)*f;cam.position.y+=(R.p[1]-cam.position.y)*f;cam.position.z+=(R.p[2]-cam.position.z)*f;LX+=(R.t[0]-LX)*f;LY+=(R.t[1]-LY)*f;LZ+=(R.t[2]-LZ)*f}if(cam.fov!==Q.fov){cam.fov=Q.fov;cam.updateProjectionMatrix()}{const sk=Math.tan(cam.fov*Math.PI/360)/Math.tan(16*Math.PI/180),k0=(FMT!=='h'?.6:1)*sk;for(const r of TRS)r.W.sp.scale.set(.125*k0,.039*k0,1)}}camLift(cam,d,(x,z)=>yOf(terrAt(x/KM,-z/KM))*root.scale.y);cam.lookAt(LX,LY,LZ);
   renderer.render(scene,cam);
   drawHud(t,o);
 }
@@ -1008,7 +1027,7 @@ function drawHud(t,o){const V=FMT!=='h';
       px.fillStyle='rgba('+LK.inkr+',.12)';px.fillRect(rx+22,y+rh-15,rw-38,3);px.fillStyle=q.col;px.fillRect(rx+22,y+rh-15,(rw-38)*q.p,3);px.globalAlpha=pa}}:null;
   const a=smooth(TL.end-1.6,TL.end,t);
   HUD(px,{t,glc,sq:FMT==='s',w:FW,h:FH,V,acc:ACC,dim:0,kick:(ET.rally||'').toUpperCase(),title:ET.title.toUpperCase(),sub:ET.sub.toUpperCase(),stats,list,listW:560,profile:(W2,H2)=>drawProfile(W2,H2),
-    legend:(LK.exMul<.1?'MAPA PLANO':'RELIEVE AMPLIADO ×'+es(CFG.ex,1))+'  ·  CURVAS DE NIVEL CADA 50 M'+(LDRAW.length?'  ·  ENLACES EN GRIS PUNTEADO':''),
+    legend:(LK.terr==='sat'&&SAT.canvas?'IMAGEN: ESRI, MAXAR, EARTHSTAR GEOGRAPHICS  ·  ':'')+(LK.exMul<.1?'MAPA PLANO':'RELIEVE AMPLIADO ×'+es(CFG.ex,1))+'  ·  CURVAS DE NIVEL CADA 50 M'+(LDRAW.length?'  ·  ENLACES EN GRIS PUNTEADO':''),
     cardN:TRS.length,cat:catImg,catPlate:CFG.catPlate,sp:spImg,spName:ET.sponsor,spPlate:CFG.sponsorPlate,presenta:CFG.presenta,
     card:a>0?{head:'RESUMEN DE LA ETAPA',rows:TRS.map(q=>[(q.pe||'')+(q.name?(q.pe?'   ':'')+q.name:''),fmtKm(q.km)+' km',q.col]),a,slide:true}:null});
 }
@@ -1229,6 +1248,7 @@ async function generate(){const btn=$('gen');btn.disabled=true;await applyFonts(
     const cfg={look:$('fLook').value,hs:readHS(),bg:readBG(),mode:$('fMode').value,accent:/^#[0-9a-f]{6}$/i.test(f.accent)?f.accent:'#ff6a13',ex:f.ex||2.5,dur:f.dur,cmp:APP.tab===2?APP.times.filter(c=>APP.sel.has(c.n)):null,presenta:f.presenta,sponsorImg:await loadImg(APP.logos.sponsor),catImg:await loadImg(APP.logos.cat),sponsorPlate:f.spPlate,catPlate:f.catPlate};
     if(APP.tab===2&&(!cfg.cmp||cfg.cmp.length<2)){showTimes();cfg.cmp=APP.times.filter(c=>APP.sel.has(c.n));if(cfg.cmp.length<2){say('Para la comparativa hacen falta al menos dos pilotos con tiempo. Pegá los tiempos y tocá «Leer tiempos».',true);btn.disabled=false;return}}
     document.documentElement.style.setProperty('--yellow',cfg.accent);
+    if(cfg.look==='sat'){say('Bajando la imagen satelital…');if(!await loadSat(tr.bbox))say('No pude bajar la imagen satelital; se usa el relieve sin foto.',true)}
     if(APP.eng)APP.eng.stop();emptyStage(false);APP.eng=boot(tr,APP.wx,cfg);saveBrand();
     say(key&&!APP.wx?'Listo. No hay datos de clima para esa fecha: el servicio cubre unos tres meses hacia atrás y 16 días hacia adelante.':'Listo.');
   }catch(e){say(e.message||String(e),true)}btn.disabled=false}
@@ -1269,6 +1289,7 @@ async function genEtapa(){const f=fields(),sel=APP.et.items.filter(i=>i.on),tr=s
     tramos:tr.map(i=>({pe:i.pe,name:i.name||(i.pe?'':i.raw),km:num(i.km)>0?num(i.km):i.len/1000,LL:i.pts,P:geo.byId[i.id]})),enlaces:en.map(i=>({LL:i.pts,P:geo.byId[i.id]}))};
   const cfg={look:$('fLook').value,hs:readHS(),bg:readBG(),mode:$('fMode').value,accent:/^#[0-9a-f]{6}$/i.test(f.accent)?f.accent:'#ff6a13',ex:f.ex||2.5,dur:f.dur,presenta:f.presenta,sponsorImg:await loadImg(APP.logos.sponsor),catImg:await loadImg(APP.logos.cat),sponsorPlate:f.spPlate,catPlate:f.catPlate};
   document.documentElement.style.setProperty('--yellow',cfg.accent);
+  if(cfg.look==='sat'){say('Bajando la imagen satelital…');if(!await loadSat(ET.bbox))say('No pude bajar la imagen satelital; se usa el relieve sin foto.',true)}
   if(APP.eng)APP.eng.stop();emptyStage(false);APP.eng=bootEtapa(ET,APP.wx,cfg);saveBrand();
   say((links&&!en.length?'Listo. No hay enlaces para mostrar: '+(APP.et.src==='demo'?'el ejemplo no los trae.':'ningún recorrido está marcado como enlace.'):'Listo.')+(wk&&!APP.wx?' No hay datos de clima para esa fecha.':''))}
 $('fStyle').addEventListener('change',()=>{applyStyle($('fStyle').value)});
@@ -1281,7 +1302,7 @@ $('fLook').addEventListener('change',()=>{const f=FONT_SUGGEST[$('fLook').value]
 
 // ---------- idioma (castellano / inglés) ----------
 var LANG='es';try{LANG=localStorage.getItem('pt_lang')||'es'}catch(e){}
-const I18N={
+const I18N={'Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
 'Opciones':'Options','Tipo de animación':'Animation type','1 · Recorrido del tramo':'1 · Stage route','2 · Comparativa de pilotos':'2 · Driver comparison','3 · Etapa (varios tramos)':'3 · Leg (several stages)',
 'Configurar el tramo':'Set up the stage','Configurar la etapa':'Set up the leg','Cámara suave (encuadre libre)':'Smooth camera (loose framing)','Agregar clima del horario del tramo':'Add weather at stage time','Quitar clima del horario del tramo':'Remove weather at stage time','Agregar clima del horario de largada':'Add weather at start time','Quitar clima del horario de largada':'Remove weather at start time',
 'Recorrido':'Route','Archivo de la carrera (KMZ, KML o GPX)':'Race file (KMZ, KML or GPX)','Tramo dentro del archivo':'Stage in the file','Cargá un archivo primero':'Load a file first',
@@ -1310,7 +1331,7 @@ const I18N={
 'KM':'KM','ALTITUD':'ELEVATION','PENDIENTE':'GRADIENT','TIEMPO':'TIME','TRAMO':'STAGE','TRAMOS':'STAGES','KM EN TRAMOS':'STAGE KM','ALTITUD MÁX.':'MAX ELEVATION','LARGADA':'START','LLEGADA':'FINISH','PUNTO MÁS ALTO':'HIGHEST POINT','PUNTO MÁS BAJO':'LOWEST POINT','LÍDER':'LEADER',
 'RESUMEN DEL TRAMO':'STAGE SUMMARY','RESULTADO DEL TRAMO':'STAGE RESULT','RESUMEN DE LA ETAPA':'LEG SUMMARY','TRAMOS DE LA ETAPA':'STAGES IN THIS LEG','POSICIONES EN PISTA':'POSITIONS ON TRACK','DISTANCIA AL LLEGAR EL GANADOR':'GAP WHEN THE WINNER FINISHED','PRESENTA':'PRESENTED BY','PRESENTA:':'PRESENTED BY:','SIN RECORRIDO CARGADO':'NO ROUTE LOADED'};
 const I18N_FRAG=[
-['PERFIL DE ALTURA DE CADA TRAMO','ELEVATION PROFILE OF EACH STAGE'],['PERFIL DE ALTURA','ELEVATION PROFILE'],['TONO CLARO: SECTOR RÁPIDO','LIGHT TONE: FAST SECTION'],['TONO INTENSO: SECTOR TRABADO','STRONG TONE: TWISTY SECTION'],['RELIEVE AMPLIADO ×','RELIEF EXAGGERATED ×'],['MAPA PLANO','FLAT MAP'],['CURVAS DE NIVEL CADA 50 M','CONTOUR LINES EVERY 50 M'],['POSICIONES INTERMEDIAS ILUSTRATIVAS','INTERMEDIATE POSITIONS ARE ILLUSTRATIVE'],['ENLACES EN GRIS PUNTEADO','LIAISONS IN DOTTED GREY'],
+['PERFIL DE ALTURA DE CADA TRAMO','ELEVATION PROFILE OF EACH STAGE'],['PERFIL DE ALTURA','ELEVATION PROFILE'],['TONO CLARO: SECTOR RÁPIDO','LIGHT TONE: FAST SECTION'],['TONO INTENSO: SECTOR TRABADO','STRONG TONE: TWISTY SECTION'],['RELIEVE AMPLIADO ×','RELIEF EXAGGERATED ×'],['MAPA PLANO','FLAT MAP'],['IMAGEN: ','IMAGERY: '],['CURVAS DE NIVEL CADA 50 M','CONTOUR LINES EVERY 50 M'],['POSICIONES INTERMEDIAS ILUSTRATIVAS','INTERMEDIATE POSITIONS ARE ILLUSTRATIVE'],['ENLACES EN GRIS PUNTEADO','LIAISONS IN DOTTED GREY'],
 ['cerradas','tight'],['Clima ','Weather '],[' ráfagas de ',' gusts '],['Ráfagas de ','Gusts of '],['Humedad ','Humidity '],['Largada ','Start '],[' · llegada ',' · finish '],['Diferencia largada–llegada: ','Start–finish difference: '],[' a la izquierda',' left'],[' a la derecha',' right'],
 ['Ejemplo cargado: PE 2 del Rally de Traslasierra. Cargá un KMZ, KML o GPX para armar otro tramo.','Example loaded: SS 2 of Rally de Traslasierra. Load a KMZ, KML or GPX to build another stage.'],['Ejemplo cargado: PE 2, 3 y 4 del Rally de Traslasierra. Cargá el KMZ de la carrera para armar otra etapa.','Example loaded: SS 2, 3 and 4 of Rally de Traslasierra. Load the race KMZ to build another leg.'],
 ['Armando el video MP4… ','Building the MP4… '],[' %. Puede ir más rápido o más lento que la animación.',' %. It may run faster or slower than the animation.'],['Grabando… ','Recording… '],[' %. Dejá esta pestaña a la vista hasta que termine.',' %. Keep this tab visible until it finishes.'],['Video listo (','Video ready ('],['Guardar ','Save '],
