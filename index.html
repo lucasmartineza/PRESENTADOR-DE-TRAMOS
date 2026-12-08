@@ -136,6 +136,7 @@ html,body{height:100%}body{overflow:hidden}
 .btn.dirty{background:var(--yellow);border-color:var(--yellow);color:#0d0d0f}
 .mycfg{border:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:6px}.mycfg .row2{display:flex;gap:8px;flex-wrap:wrap}.mycfg .hintx{margin:0}
 .lang{margin-left:auto}
+.safeguide{position:absolute;border:2px dashed rgba(255,255,255,.55);box-shadow:0 0 0 9999px rgba(255,60,60,.13);pointer-events:none;z-index:2}.safeguide span{position:absolute;top:4px;left:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.8)}
 </style>
 </head>
 <body>
@@ -207,6 +208,8 @@ html,body{height:100%}body{overflow:hidden}
       <div class="row"><span class="hintx">Efectos:</span><label class="chk" for="fx_grano"><input type="checkbox" id="fx_grano"> Grano</label><label class="chk" for="fx_vineta"><input type="checkbox" id="fx_vineta"> Viñeta</label><label class="chk" for="fx_scan"><input type="checkbox" id="fx_scan"> Líneas de escaneo</label><label class="chk" for="fx_grilla"><input type="checkbox" id="fx_grilla"> Grilla</label></div>
     </fieldset>
     <fieldset><legend>Diseño</legend>
+      <label for="fSafe">Margen seguro en vertical (9:16)<select id="fSafe"><option value="none">Sin margen</option><option value="story">Historia de Instagram (250 px arriba y abajo)</option><option value="meta">Historia o Reel con anuncio (Meta: 14 % arriba, 35 % abajo)</option></select></label>
+      <div class="row"><label class="chk" for="fSafeGuide"><input type="checkbox" id="fSafeGuide" checked> Mostrar la guía del margen en la vista previa</label></div>
       <label for="fLayout">Distribución de la información<select id="fLayout"><option value="clasico">Clásico</option><option value="zocalo">Zócalo TV</option><option value="panel">Panel lateral</option><option value="minimo">Mínimo</option></select></label>
       <label for="fFontT">Tipografía de títulos y cifras<select id="fFontT"><option>Jost</option><option>Barlow Condensed</option><option>Oswald</option><option>Saira Condensed</option><option>Rajdhani</option><option>Chakra Petch</option><option>Orbitron</option><option>Exo 2</option><option>Teko</option><option>Titillium Web</option><option>Montserrat</option><option>Space Grotesk</option><option>Roboto Condensed</option><option>Archivo</option><option>Fredoka</option><option>Bebas Neue</option><option>Anton</option><option>Russo One</option><option>Racing Sans One</option><option>DM Serif Display</option><option>Playfair Display</option><option>Fraunces</option><option>IBM Plex Mono</option><option>JetBrains Mono</option></select></label>
       <label for="fFontFile">Tipografía propia (TTF, OTF, WOFF)<input type="file" id="fFontFile" accept=".ttf,.otf,.woff,.woff2" multiple></label>
@@ -247,6 +250,7 @@ html,body{height:100%}body{overflow:hidden}
     <div class="stage" id="stage">
     <canvas class="gl" id="gl" role="img" aria-label="Recorrido del tramo en 3D con relieve"></canvas>
     <canvas class="gl" id="hud"></canvas>
+    <div class="safeguide" id="safeguide" hidden><span>Zona segura</span></div>
     <div class="empty" id="empty" hidden><b>Sin recorrido cargado</b><span>Cargá el archivo de la carrera (KMZ, KML o GPX) en «Recorrido», completá los datos y tocá «Generar animación».</span></div>
   </div>
     </div>
@@ -313,7 +317,8 @@ async function applyFonts(){const t=($('fFontT')||{}).value||'Jost',b=($('fFontB
   await Promise.all([FT.loaded[FT.t],FT.loaded[FT.b]]);
   try{await Promise.race([Promise.all([document.fonts.load('700 40px "'+FT.t+'"'),document.fonts.load('400 40px "'+FT.b+'"'),document.fonts.load('500 40px "'+FT.b+'"'),document.fonts.load('600 40px "'+FT.b+'"')]),new Promise(r=>setTimeout(r,4000))])}catch(e){}}
 let HS={layout:'clasico',icons:'none',marks:'cartel',marker:'onda'};
-function readHS(){const g=(id,d)=>($(id)||{}).value||d,fx={};for(const f of['grano','vineta','scan','grilla'])fx[f]=!!($('fx_'+f)||{}).checked;return{layout:g('fLayout','clasico'),icons:g('fIcons','none'),marks:g('fMarks','cartel'),marker:g('fMarker','onda'),box:g('fBox','recta'),mat:g('fMat','solido'),anim:g('fAnim','suave'),trace:g('fTrace','cinta'),cam:g('fCam','orbita'),fx}}
+const SAFE_M={story:[250,250,65],meta:[269,672,65]};
+function readHS(){const g=(id,d)=>($(id)||{}).value||d,fx={};for(const f of['grano','vineta','scan','grilla'])fx[f]=!!($('fx_'+f)||{}).checked;return{layout:g('fLayout','clasico'),icons:g('fIcons','none'),marks:g('fMarks','cartel'),marker:g('fMarker','onda'),box:g('fBox','recta'),mat:g('fMat','solido'),anim:g('fAnim','suave'),trace:g('fTrace','cinta'),cam:g('fCam','orbita'),safe:g('fSafe','none'),fx}}
 // íconos de datos
 function iconKind(l){l=l.toUpperCase();return l.indexOf('ALTITUD')===0?'alt':l.indexOf('PENDIENTE')===0?'slope':l.indexOf('TIEMPO')===0?'time':l.indexOf('TRAMO')===0?'flag':l.indexOf('KM')===0?'km':null}
 function drawIcon(c,kind,cx,cy,s,col,style){if(!kind||style==='none')return;const solid=style==='solid',lw=Math.max(1.5,s*.11);c.save();c.lineWidth=lw;c.lineCap='round';c.lineJoin='round';c.strokeStyle=col;c.fillStyle=col;const L=cx-s/2,T=cy-s/2;
@@ -359,9 +364,9 @@ function hGrad(c,x,y,w,h,dir,a){const g=dir==='down'?c.createLinearGradient(0,y,
 function hProfile(c,D,x,y,w,h){if(!D.profile)return;c.save();c.translate(x,y);D.profile(w,h);c.restore()}
 // corrimiento de cámara según la distribución
 let FREE={};
-function layoutView(V,o,w,h){const L=HS.layout;if(V&&FREE.run){const m=r=>(r[0]+r[1])/2,a=m(FREE.run),b=m(FREE.end||FREE.run),k=FREE.k||1;return{x:0,y:h/2-(a+(b-a)*o)*k}}if(L==='panel')return V?{x:0,y:-h*(.12+.11*o)}:{x:-300,y:h*.04};if(L==='zocalo')return V?{x:0,y:h*(.09-.15*o)}:{x:w*.08*o,y:h*.13};if(L==='minimo')return{x:V?0:w*.1*o,y:V?h*.06*o:h*.03};return null}
+function layoutView(V,o,w,h){const L=HS.layout;if(V&&FREE.run){const m=r=>(r[0]+r[1])/2,a=m(FREE.run),b=m(FREE.end||FREE.run),k=FREE.k||1;return{x:0,y:h/2-(FREE.oy||0)-(a+(b-a)*o)*k}}if(L==='panel')return V?{x:0,y:-h*(.12+.11*o)}:{x:-300,y:h*.04};if(L==='zocalo')return V?{x:0,y:h*(.09-.15*o)}:{x:w*.08*o,y:h*.13};if(L==='minimo')return{x:V?0:w*.1*o,y:V?h*.06*o:h*.03};return null}
 // dibuja todo el HUD según la distribución elegida
-function HUD(c,D){const SQ=!!D.sq,KS=SQ?D.w/1350:1,w=SQ?1350:D.w,H=SQ?1350:D.h,V=D.V,L=HS.layout;HKS=KS;ACCG=()=>D.acc;GLC=D.glc||null;c.setTransform(KS,0,0,KS,0,0);c.clearRect(0,0,w,H);hFX(c,w,H,D.t||0,'pre');if(D.dim>0){c.fillStyle='rgba('+LK.bgr+','+D.dim.toFixed(3)+')';c.fillRect(0,0,w,H)}
+function HUD(c,D){const SM=D.vert?SAFE_M[HS.safe]:null,SQ=!!D.sq;let KS=SQ?D.w/1350:1,OX=0,OY=0,w=SQ?1350:D.w,H=SQ?1350:D.h;if(SM){const iw=D.w-2*SM[2],ih=D.h-SM[0]-SM[1];KS=iw/D.w;OX=SM[2];OY=SM[0];w=D.w;H=Math.round(ih/KS)}const V=D.V,L=HS.layout;HKS=KS;HOX=OX;HOY=OY;ACCG=()=>D.acc;GLC=D.glc||null;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,D.w,D.h);hFX(c,D.w,D.h,D.t||0,'pre');c.setTransform(KS,0,0,KS,OX,OY);if(D.dim>0){c.fillStyle='rgba('+LK.bgr+','+D.dim.toFixed(3)+')';c.fillRect(0,0,w,H)}
   FREE={};const fade=D.card&&L==='panel'&&!V?1-Math.min(1,D.card.a*1.4):1;
   if(L==='zocalo'){
     const ph=D.profile?Math.round(H*(V?.12:.15)):0,pt=H-ph,K=V?96:70,TM=hTitleM(D,K),S=V?50:52,stH=S*1.15+Math.round(S*.35)+8,bh=V?Math.round(34+TM.h+26+stH+30):Math.max(128,Math.round(TM.h+36)),by=pt-bh;
@@ -411,7 +416,7 @@ function HUD(c,D){const SQ=!!D.sq,KS=SQ?D.w/1350:1,w=SQ?1350:D.w,H=SQ?1350:D.h,V
     const cr=hCat(c,D,46,pt-(V?66:58),V?420:520,V?120:128,'bottom');const sr=hSponsor(c,D,w-46,pt-(V?70:34),V?330:300,'bottom',V?20:17);
     const lim=Math.min(sr?sr.y:pt,cr?cr.y:pt,pt-40);if(D.card){const cw=V?w-120:600;let rh2=V?54:46;if(!V)rh2=Math.min(rh2,((sr?sr.y:pt)-40-226-98)/D.card.rows.length);const ch=cardH(D.card,rh2);eCard(c,D.card,V?60:w-46-cw,V?60+TMc.h+36:226,cw,rh2,Math.min(V?29:25,rh2*.56))}
     if(V){const ch=D.cardN?84+D.cardN*54+14:0;FREE={run:[stB+(lh?70+lh:10),lim-30],end:[60+TMc.h+36+ch+90,lim-20]}}}
-  hFX(c,w,H,D.t||0,'post');FREE.k=KS;FREE.H=H;c.setTransform(1,0,0,1,0,0);
+  c.setTransform(1,0,0,1,0,0);hFX(c,D.w,D.h,D.t||0,'post');FREE.k=KS;FREE.H=H;FREE.oy=OY;
 }
 // marcas del mapa (carteles en 3D)
 function drawMarkLabel(x,lines,accent){const st=HS.marks;x.clearRect(0,0,512,160);x.textAlign='center';const two=!!lines[1];
@@ -463,9 +468,9 @@ function bgPaint(x,w,h,tex,dark){if(tex==='ninguna')return;const ink=dark?'255,2
   if(tex==='topografico'){const N=(a,b)=>Math.sin(a*.011+Math.sin(b*.007)*2.1)+Math.sin(b*.013+Math.cos(a*.006)*1.7)+.6*Math.sin((a+b)*.005);const st=4,lev=.35;x.strokeStyle='rgba('+ink+',.09)';x.lineWidth=1.2;x.beginPath();
     for(let yy=0;yy<h;yy+=st)for(let xx=0;xx<w;xx+=st){const v=[N(xx,yy),N(xx+st,yy),N(xx+st,yy+st),N(xx,yy+st)].map(q=>q/lev);for(let L=Math.floor(Math.min(...v));L<=Math.ceil(Math.max(...v));L++){const P=[[xx,yy],[xx+st,yy],[xx+st,yy+st],[xx,yy+st]],pts=[];for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4];if((a<L)!==(b<L)){const u=(L-a)/(b-a),p=P[e],q=P[(e+1)%4];pts.push([p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u])}}if(pts.length>=2){x.moveTo(pts[0][0],pts[0][1]);x.lineTo(pts[1][0],pts[1][1])}}}x.stroke();return}}
 // placas
-let GLC=null,HKS=1;
+let GLC=null,HKS=1,HOX=0,HOY=0;
 function hFillMat(c,x,y,w,h,path,alphaMul){const M=HS.mat||'solido',am=alphaMul==null?1:alphaMul;
-  if(M==='vidrio'&&GLC){c.save();path();c.clip();try{c.filter='blur(18px)'}catch(e){}try{c.drawImage(GLC,(x-30)*HKS,(y-30)*HKS,(w+60)*HKS,(h+60)*HKS,x-30,y-30,w+60,h+60)}catch(e){}try{c.filter='none'}catch(e){}c.fillStyle='rgba('+LK.pnr+','+(.42*am)+')';c.fillRect(x-30,y-30,w+60,h+60);c.restore();c.save();path();c.strokeStyle='rgba('+LK.inkr+',.18)';c.lineWidth=1.2;c.stroke();c.restore();return}
+  if(M==='vidrio'&&GLC){c.save();path();c.clip();try{c.filter='blur(18px)'}catch(e){}try{c.drawImage(GLC,(x-30)*HKS+HOX,(y-30)*HKS+HOY,(w+60)*HKS,(h+60)*HKS,x-30,y-30,w+60,h+60)}catch(e){}try{c.filter='none'}catch(e){}c.fillStyle='rgba('+LK.pnr+','+(.42*am)+')';c.fillRect(x-30,y-30,w+60,h+60);c.restore();c.save();path();c.strokeStyle='rgba('+LK.inkr+',.18)';c.lineWidth=1.2;c.stroke();c.restore();return}
   c.fillStyle='rgba('+LK.pnr+','+((M==='transparente'?.5:.92)*am)+')';path();c.fill()}
 function hBox(c,x,y,w,h,col,hi,full){const B=HS.box||'recta';col=col||ACCG();
   const rect=()=>{c.beginPath();c.rect(x,y,w,h)};
@@ -751,7 +756,7 @@ function drawHud(t,p,h,o){const V=FMT!=='h',s=slopeAt(p);
       tx(String(o.pos),rx+22,b,F(700,fs),LK.dim);tx('#'+c.n,rx+22+fs*1.4,b,F(500,fs-4),c.color);let nf=fs;px.font=F(600,nf);while(nf>14&&px.measureText(c.last).width>rw-fs*11.5){nf-=1;px.font=F(600,nf)}tx(c.last,rx+22+fs*4.1,b,F(600,nf),LK.ink);
       const gs='+'+(Math.round(o.gapT*10)/10).toFixed(1),g=o.done?(o.c.T===CARS[0].T?fmtT(c.T):gs):(o.lead?'LÍDER':ZF>.5?gs+' s  ·  '+Math.round(o.gapM)+' m':gs);tx(g,rx+rw-16,b,F(700,fs),o.lead||(o.done&&o.c.T===CARS[0].T)?ACC:LK.ink,'right')}}}
   const a=smooth(TL.end-.7,TL.end,t),B0=CMP?RES:SUMMARY,rows=SHOWWX&&WXROW?B0.concat(WXROW):B0;
-  HUD(px,{t,glc,sq:FMT==='s',w:FW,h:FH,V,acc:ACC,dim:CMP&&ZF>.02?.14*ZF:0,kick:(TR.rally||'').toUpperCase(),title:TR.pe||'',sub:(TR.name||'').toUpperCase(),stats,list,listW:500,
+  HUD(px,{t,glc,sq:FMT==='s',vert:FMT!=='h',w:FW,h:FH,V,acc:ACC,dim:CMP&&ZF>.02?.14*ZF:0,kick:(TR.rally||'').toUpperCase(),title:TR.pe||'',sub:(TR.name||'').toUpperCase(),stats,list,listW:500,
     profile:(W2,H2)=>drawProfile(p,W2,H2),legend:(LK.terr==='sat'&&SAT.canvas?'IMAGEN: ESRI, MAXAR, EARTHSTAR GEOGRAPHICS  ·  ':'')+(LK.exMul<.1?'MAPA PLANO':'RELIEVE AMPLIADO ×'+es(CFG.ex,1))+(CMP?'  ·  POSICIONES INTERMEDIAS ILUSTRATIVAS':'  ·  CURVAS DE NIVEL CADA 50 M'),
     cardN:rows.length,cat:INST[0],catPlate:CFG.catPlate,sp:spImg,spName:TR.sponsor,spPlate:CFG.sponsorPlate,presenta:CFG.presenta,card:a>0?{head:CMP?'RESULTADO DEL TRAMO':'RESUMEN DEL TRAMO',rows,a}:null});
   if(CMP&&ZF>.3){px.globalAlpha=smooth(.3,.9,ZF);CS.forEach((q,k)=>{if(q.sx==null)return;const lab='#'+q.c.n+(q.done||q.gapM<.5?'':'   '+Math.round(q.gapM)+' m'),fs=V?26:23;px.font=F(700,fs);const lw=px.measureText(lab).width+22,lx=k%2?q.sx-lw-20:q.sx+20,ly=q.sy-fs*.75;px.fillStyle='rgba('+LK.pnr+',.88)';px.fillRect(lx,ly,lw,fs*1.5);px.fillStyle=q.c.color;px.fillRect(k%2?lx+lw-5:lx,ly,5,fs*1.5);tx(lab,lx+11,ly+fs*1.08,F(700,fs),LK.ink)});px.globalAlpha=1}
@@ -1026,7 +1031,7 @@ function drawHud(t,o){const V=FMT!=='h';
       tx(fit((q.name||'').toUpperCase(),rw-pw-kw-70,F(500,fs-6)),rx+22+pw+14,b-1,F(500,fs-6),LK.dim2,'left',0);
       px.fillStyle='rgba('+LK.inkr+',.12)';px.fillRect(rx+22,y+rh-15,rw-38,3);px.fillStyle=q.col;px.fillRect(rx+22,y+rh-15,(rw-38)*q.p,3);px.globalAlpha=pa}}:null;
   const a=smooth(TL.end-1.6,TL.end,t);
-  HUD(px,{t,glc,sq:FMT==='s',w:FW,h:FH,V,acc:ACC,dim:0,kick:(ET.rally||'').toUpperCase(),title:ET.title.toUpperCase(),sub:ET.sub.toUpperCase(),stats,list,listW:560,profile:(W2,H2)=>drawProfile(W2,H2),
+  HUD(px,{t,glc,sq:FMT==='s',vert:FMT!=='h',w:FW,h:FH,V,acc:ACC,dim:0,kick:(ET.rally||'').toUpperCase(),title:ET.title.toUpperCase(),sub:ET.sub.toUpperCase(),stats,list,listW:560,profile:(W2,H2)=>drawProfile(W2,H2),
     legend:(LK.terr==='sat'&&SAT.canvas?'IMAGEN: ESRI, MAXAR, EARTHSTAR GEOGRAPHICS  ·  ':'')+(LK.exMul<.1?'MAPA PLANO':'RELIEVE AMPLIADO ×'+es(CFG.ex,1))+'  ·  CURVAS DE NIVEL CADA 50 M'+(LDRAW.length?'  ·  ENLACES EN GRIS PUNTEADO':''),
     cardN:TRS.length,cat:catImg,catPlate:CFG.catPlate,sp:spImg,spName:ET.sponsor,spPlate:CFG.sponsorPlate,presenta:CFG.presenta,
     card:a>0?{head:'RESUMEN DE LA ETAPA',rows:TRS.map(q=>[(q.pe||'')+(q.name?(q.pe?'   ':'')+q.name:''),fmtKm(q.km)+' km',q.col]),a,slide:true}:null});
@@ -1302,7 +1307,7 @@ $('fLook').addEventListener('change',()=>{const f=FONT_SUGGEST[$('fLook').value]
 
 // ---------- idioma (castellano / inglés) ----------
 var LANG='es';try{LANG=localStorage.getItem('pt_lang')||'es'}catch(e){}
-const I18N={'Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
+const I18N={'Margen seguro en vertical (9:16)':'Safe margin in vertical (9:16)','Sin margen':'No margin','Historia de Instagram (250 px arriba y abajo)':'Instagram Story (250 px top and bottom)','Historia o Reel con anuncio (Meta: 14 % arriba, 35 % abajo)':'Story or Reel ad (Meta: 14 % top, 35 % bottom)','Mostrar la guía del margen en la vista previa':'Show the margin guide in the preview','Zona segura':'Safe zone','Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
 'Opciones':'Options','Tipo de animación':'Animation type','1 · Recorrido del tramo':'1 · Stage route','2 · Comparativa de pilotos':'2 · Driver comparison','3 · Etapa (varios tramos)':'3 · Leg (several stages)',
 'Configurar el tramo':'Set up the stage','Configurar la etapa':'Set up the leg','Cámara suave (encuadre libre)':'Smooth camera (loose framing)','Agregar clima del horario del tramo':'Add weather at stage time','Quitar clima del horario del tramo':'Remove weather at stage time','Agregar clima del horario de largada':'Add weather at start time','Quitar clima del horario de largada':'Remove weather at start time',
 'Recorrido':'Route','Archivo de la carrera (KMZ, KML o GPX)':'Race file (KMZ, KML or GPX)','Tramo dentro del archivo':'Stage in the file','Cargá un archivo primero':'Load a file first',
@@ -1349,7 +1354,7 @@ function applyLang(){I18busy=true;try{trNode(document.body);document.documentEle
 new MutationObserver(ms=>{if(I18busy||LANG!=='en')return;I18busy=true;try{for(const m of ms){if(m.type==='characterData')trNode(m.target);else m.addedNodes.forEach(trNode)}}finally{I18busy=false}}).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
 
 // ---------- configuración guardable, tipografías propias, actualizar y línea de tiempo ----------
-const CFG_IDS=['fStyle','fLook','fMode','fAccent','fDur','fEx','fBgKind','fBg1','fBg2','fBgTex','fCam','fTrace','fx_grano','fx_vineta','fx_scan','fx_grilla','fLayout','fFontT','fFontB','fBox','fMat','fAnim','fIcons','fMarks','fMarker','fPresenta','fSponsorName','fSpPlate','fCatPlate','fRally','fEtLinks','soft','fps','blur'];
+const CFG_IDS=['fSafe','fSafeGuide','fStyle','fLook','fMode','fAccent','fDur','fEx','fBgKind','fBg1','fBg2','fBgTex','fCam','fTrace','fx_grano','fx_vineta','fx_scan','fx_grilla','fLayout','fFontT','fFontB','fBox','fMat','fAnim','fIcons','fMarks','fMarker','fPresenta','fSponsorName','fSpPlate','fCatPlate','fRally','fEtLinks','soft','fps','blur'];
 const slugify=t=>(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function collectCfg(){const v={};for(const id of CFG_IDS){const e=$(id);if(!e)continue;v[id]=e.type==='checkbox'?e.checked:e.value}
   return{app:'presentador-de-tramos',version:1,saved:new Date().toISOString(),lang:LANG,format:CURFMT,values:v,logos:{sponsor:APP.logos.sponsor||null,cat:APP.logos.cat||null},fonts:Object.entries(FT.custom).map(([name,data])=>({name,data}))}}
@@ -1368,7 +1373,9 @@ function setLang(l,rebuild){LANG=l==='en'?'en':'es';try{localStorage.setItem('pt
 
 // proporción elegida y aplicación de cambios en vivo
 var CURFMT='h';
-function setFmtUI(f){CURFMT=f;document.querySelectorAll('.seg [data-fmt]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmt===f)));if(APP.eng&&APP.eng.setFmt)APP.eng.setFmt(f)}
+function updSafeGuide(){const g=$('safeguide');if(!g)return;const m=SAFE_M[($('fSafe')||{}).value],on=CURFMT==='v'&&m&&($('fSafeGuide')||{}).checked;g.hidden=!on;if(on){g.style.top=(m[0]/1920*100)+'%';g.style.bottom=(m[1]/1920*100)+'%';g.style.left=g.style.right=(m[2]/1080*100)+'%'}}
+function setFmtUI(f){CURFMT=f;setTimeout(updSafeGuide,0);document.querySelectorAll('.seg [data-fmt]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmt===f)));if(APP.eng&&APP.eng.setFmt)APP.eng.setFmt(f)}
+$('fSafe').addEventListener('change',updSafeGuide);$('fSafeGuide').addEventListener('change',updSafeGuide);updSafeGuide();
 document.querySelectorAll('.seg [data-fmt]').forEach(b=>b.addEventListener('click',()=>setFmtUI(b.dataset.fmt)));
 $('exp').addEventListener('click',()=>{const b=$('exp'+{h:'H',v:'V',s:'S'}[CURFMT]);if(b&&b.onclick)b.onclick()});
 let RUN=()=>{};
