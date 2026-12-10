@@ -137,6 +137,7 @@ html,body{height:100%}body{overflow:hidden}
 .mycfg{border:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:6px}.mycfg .row2{display:flex;gap:8px;flex-wrap:wrap}.mycfg .hintx{margin:0}
 .lang{margin-left:auto}
 .safeguide{position:absolute;border:2px dashed rgba(255,255,255,.55);box-shadow:0 0 0 9999px rgba(255,60,60,.13);pointer-events:none;z-index:2}.safeguide span{position:absolute;top:4px;left:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.8)}
+.pick .pcol{width:30px;height:22px;padding:0;border:1px solid var(--line);background:none;flex:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -610,12 +611,12 @@ const KM=1/1000,UPS=3,stage=$('stage'),glc=$('gl');
 const renderer=RENDERER,ACC=CFG.accent,ACCN=parseInt(ACC.slice(1),16),ACR=[1,3,5].map(i=>parseInt(ACC.slice(i,i+2),16)/255),ACS=ACR.map(v=>Math.round(v*255)).join(',');
 // comparativa: cada auto recorre el tramo en su tiempo oficial; el ritmo sigue lo trabado del sector y lleva una variación ilustrativa que se anula en la llegada
 const fmtT=sec=>{const d=Math.round(sec*10),m=Math.floor(d/600),r=d-m*600;return m+':'+String(Math.floor(r/10)).padStart(2,'0')+'.'+(r%10)};
-const CMP=CFG.cmp&&CFG.cmp.length>1?CFG.cmp:null,PAL=[ACC,'#ffffff','#4fc3f7','#ffd54f','#81c784','#ce93d8'];
+const CMP=CFG.cmp&&CFG.cmp.length>1?CFG.cmp:null,PAL=pilotPal(ACC);
 const CARS=CMP?CMP.slice().sort((a,b)=>a.T-b.T||a.n-b.n).slice(0,6).map((c,i,all)=>{const N=T.N,ct=TW.ct,tt=new Float64Array(N+1),spread=all[all.length-1].T-all[0].T,Amp=Math.min(clamp(.35*spread,.8,6),TR.km*.35),fr=[1.3,2.2,3.5],am=[.55,.3,.15];
   const hash=(a,b)=>{let h=Math.imul(a+7,73856093)^Math.imul(b+1,83492791);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
   for(let k=0;k<=N;k++){const u=k/N;let d=0;for(let q=0;q<3;q++)d+=am[q]*Math.sin(2*Math.PI*(fr[q]*u+hash(c.n,q)));tt[k]=c.T*ct[k]+Amp*Math.pow(Math.sin(Math.PI*u),.8)*d}
   tt[0]=0;tt[N]=c.T;for(let k=1;k<N;k++){const b=c.T*(ct[k]-ct[k-1])*.3;if(tt[k]<tt[k-1]+b)tt[k]=tt[k-1]+b}for(let k=N-1;k>0;k--){const b=c.T*(ct[k+1]-ct[k])*.3;if(tt[k]>tt[k+1]-b)tt[k]=tt[k+1]-b}
-  const w=c.name.split(' '),li=w.findIndex(x=>x.length>1&&x===x.toUpperCase()&&/[A-ZÁÉÍÓÚÑ]/.test(x));return{...c,tt,color:PAL[i],last:(li>0?w.slice(li).join(' '):c.name).toUpperCase()}}):[];
+  const w=c.name.split(' '),li=w.findIndex(x=>x.length>1&&x===x.toUpperCase()&&/[A-ZÁÉÍÓÚÑ]/.test(x));return{...c,tt,color:c.color||PAL[i%PAL.length],last:(li>0?w.slice(li).join(' '):c.name).toUpperCase()}}):[];
 const timeAt=(c,idx)=>{const N=T.N;if(idx>=N)return c.tt[N];const i=Math.floor(idx),u=idx-i;return c.tt[i]+(c.tt[i+1]-c.tt[i])*u};
 const idxAtTime=(c,t)=>{const a=c.tt,N=T.N;if(t<=0)return 0;if(t>=a[N])return N;let lo=0,hi=N;while(hi-lo>1){const m=(lo+hi)>>1;if(a[m]<=t)lo=m;else hi=m}return lo+(t-a[lo])/((a[hi]-a[lo])||1)};
 const arcAt=f=>{const x=clamp(f,0,1)*T.N,i=Math.min(T.N-1,Math.floor(x));return W.ARC[i]+(W.ARC[i+1]-W.ARC[i])*(x-i)};
@@ -1191,15 +1192,27 @@ function parseTimes(text){const out=[];text=text.trim();if(!text)return out;
     {const k=name.match(/^((?:[A-ZÁÉÍÓÚÑ][a-záéíóúñ.']+\s+){0,4}(?:[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ']+(?:\s+\(h\))?(?:\s+|$))+)/);if(k&&k[1].trim().length>=4)name=k[1]}
     if(name&&T)out.push({n:nums.length>1?nums[1]:nums.length?nums[0]:out.length+1,name:name.trim(),T})}
   return out}
-APP.times=[];APP.sel=new Set();
+APP.times=[];APP.sel=new Set();APP.pcol={};
+
+// ---------- colores de los pilotos (comparativa) ----------
+const PILOT_BASE=['#4fc3f7','#ffd54f','#81c784','#ce93d8','#ff8a80','#ffffff','#80deea','#ffab40','#b388ff','#c5e1a5'];
+const colDist=(a,b)=>{const A=hexRgb(a),B=hexRgb(b);return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])};
+function pilotPal(acc){return PILOT_BASE.filter(c=>colDist(c,acc)>110)}
+function curAccent(){const v=($('fAccent')||{}).value;return/^#[0-9a-f]{6}$/i.test(v||'')?v:'#ff6a13'}
+function withPilotColors(list){const acc=curAccent(),pal=pilotPal(acc),used=new Set(list.map(c=>APP.pcol[String(c.n)]).filter(Boolean));
+  return list.slice().sort((a,b)=>a.T-b.T||a.n-b.n).map((c,i)=>{let col=APP.pcol[String(c.n)];if(!col){let k=i;for(let t=0;t<pal.length&&used.has(pal[k%pal.length]);t++)k++;col=pal[k%pal.length]||'#ffffff';used.add(col)}return{...c,color:col}})}
+function refreshPickColors(){const sel=withPilotColors((APP.times.filter(c=>APP.sel.has(c.n)))),map={};sel.forEach(c=>{map[String(c.n)]=c.color});
+  document.querySelectorAll('#pick .pcol').forEach(el=>{const n=el.dataset.n;el.value=map[n]||APP.pcol[n]||'#666666';el.style.opacity=map[n]?1:.35});pilotWarn()}
+function pilotWarn(){const acc=curAccent(),sel=withPilotColors((APP.times.filter(c=>APP.sel.has(c.n))));const bad=sel.find(c=>colDist(c.color,acc)<=110);const dup=sel.find((c,i)=>sel.some((d,j)=>j<i&&colDist(c.color,d.color)<60));
+  if(bad)$('timesMsg').textContent='El color de #'+bad.n+' se parece al del trazo del tramo; elegí uno más distinto.';else if(dup)$('timesMsg').textContent='Hay dos pilotos con colores muy parecidos (#'+dup.n+'); cambiá uno.';else if(/se parece al del trazo|colores muy parecidos|too close|very similar/.test($('timesMsg').textContent))$('timesMsg').textContent=''}
 function showTimes(){const list=parseTimes($('fTimes').value).sort((a,b)=>a.T-b.T);APP.times=list;const box=$('pick');box.innerHTML='';
   if(!list.length){$('timesMsg').textContent=$('fTimes').value.trim()?'No encontré tiempos. Cada línea necesita número, piloto y un tiempo como 12:35.6.':'';return}
   if(![...APP.sel].some(n=>list.find(c=>c.n===n)))APP.sel=new Set(list.slice(0,3).map(c=>c.n));
   list.forEach(c=>{const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('span');i.type='checkbox';i.checked=APP.sel.has(c.n);i.id='pk'+c.n;l.htmlFor=i.id;
-    i.onchange=()=>{if(i.checked){if(APP.sel.size>=6){i.checked=false;$('timesMsg').textContent='Máximo seis pilotos por comparativa.';return}APP.sel.add(c.n)}else APP.sel.delete(c.n)};
-    const m=Math.floor(c.T/60);s.textContent=m+':'+(c.T-m*60).toFixed(1).padStart(4,'0');l.append(i,document.createTextNode('#'+c.n+' '+c.name),s);box.appendChild(l)});
+    i.onchange=()=>{if(i.checked){if(APP.sel.size>=6){i.checked=false;$('timesMsg').textContent='Máximo seis pilotos por comparativa.';return}APP.sel.add(c.n)}else APP.sel.delete(c.n);refreshPickColors()};
+    const m=Math.floor(c.T/60);s.textContent=m+':'+(c.T-m*60).toFixed(1).padStart(4,'0');const pc=document.createElement('input');pc.type='color';pc.className='pcol';pc.dataset.n=String(c.n);pc.title='Color del piloto';pc.setAttribute('aria-label','Color del piloto #'+c.n);pc.addEventListener('input',()=>{APP.pcol[String(c.n)]=pc.value;refreshPickColors()});l.append(i,pc,document.createTextNode('#'+c.n+' '+c.name),s);box.appendChild(l)});refreshPickColors();
   $('timesMsg').textContent=list.length+' pilotos leídos. Elegí de dos a seis y tocá «Generar animación».'}
-$('readTimes').onclick=showTimes;
+$('readTimes').onclick=showTimes;$('fAccent').addEventListener('input',()=>{if(APP.times.length)refreshPickColors()});
 // ---------- carga manual de pilotos ----------
 function manTime(v){v=(v||'').trim().replace(/,/g,'.').replace(/["”]+/g,'.').replace(/[´'’]+/g,':').replace(/\s+/g,'').replace(/[:.]$/,'');let m=v.match(/^(\d+):(\d{1,2}):(\d{1,2})(?:\.(\d+))?$/);if(m)return(+m[1])*3600+(+m[2])*60+(+m[3])+(m[4]?+('0.'+m[4]):0);
   m=v.match(/^(\d+):(\d{1,2})(?:\.(\d+))?$/);if(m)return(+m[1])*60+(+m[2])+(m[3]?+('0.'+m[3]):0);m=v.match(/^(\d+)(?:\.(\d+))?$/);if(m&&+m[1]>=60)return +m[1]+(m[2]?+('0.'+m[2]):0);return 0}
@@ -1250,8 +1263,8 @@ async function generate(){const btn=$('gen');btn.disabled=true;await applyFonts(
     if(key!==APP.wxKey){APP.wx=null;if(key){say('Consultando el clima de esa fecha y hora…');APP.wx=await fetchWeather(mid[0],mid[1],f.date,f.time)}APP.wxKey=key}
     say('Armando la animación…');await new Promise(r=>setTimeout(r,30));
     const tr={rally:f.rally,pe:f.pe,name:f.name,sub:'',sponsor:f.sponsorName,km,bbox:geo.bbox,nx:geo.nx,ny:geo.ny,G:geo.G,P:geo.P,LL:geo.LL,src:geo.src};
-    const cfg={look:$('fLook').value,hs:readHS(),bg:readBG(),mode:$('fMode').value,accent:/^#[0-9a-f]{6}$/i.test(f.accent)?f.accent:'#ff6a13',ex:f.ex||2.5,dur:f.dur,cmp:APP.tab===2?APP.times.filter(c=>APP.sel.has(c.n)):null,presenta:f.presenta,sponsorImg:await loadImg(APP.logos.sponsor),catImg:await loadImg(APP.logos.cat),sponsorPlate:f.spPlate,catPlate:f.catPlate};
-    if(APP.tab===2&&(!cfg.cmp||cfg.cmp.length<2)){showTimes();cfg.cmp=APP.times.filter(c=>APP.sel.has(c.n));if(cfg.cmp.length<2){say('Para la comparativa hacen falta al menos dos pilotos con tiempo. Pegá los tiempos y tocá «Leer tiempos».',true);btn.disabled=false;return}}
+    const cfg={look:$('fLook').value,hs:readHS(),bg:readBG(),mode:$('fMode').value,accent:/^#[0-9a-f]{6}$/i.test(f.accent)?f.accent:'#ff6a13',ex:f.ex||2.5,dur:f.dur,cmp:APP.tab===2?withPilotColors(APP.times.filter(c=>APP.sel.has(c.n))):null,presenta:f.presenta,sponsorImg:await loadImg(APP.logos.sponsor),catImg:await loadImg(APP.logos.cat),sponsorPlate:f.spPlate,catPlate:f.catPlate};
+    if(APP.tab===2&&(!cfg.cmp||cfg.cmp.length<2)){showTimes();cfg.cmp=withPilotColors(APP.times.filter(c=>APP.sel.has(c.n)));if(cfg.cmp.length<2){say('Para la comparativa hacen falta al menos dos pilotos con tiempo. Pegá los tiempos y tocá «Leer tiempos».',true);btn.disabled=false;return}}
     document.documentElement.style.setProperty('--yellow',cfg.accent);
     if(cfg.look==='sat'){say('Bajando la imagen satelital…');if(!await loadSat(tr.bbox))say('No pude bajar la imagen satelital; se usa el relieve sin foto.',true)}
     if(APP.eng)APP.eng.stop();emptyStage(false);APP.eng=boot(tr,APP.wx,cfg);saveBrand();
@@ -1307,7 +1320,7 @@ $('fLook').addEventListener('change',()=>{const f=FONT_SUGGEST[$('fLook').value]
 
 // ---------- idioma (castellano / inglés) ----------
 var LANG='es';try{LANG=localStorage.getItem('pt_lang')||'es'}catch(e){}
-const I18N={'Margen seguro en vertical (9:16)':'Safe margin in vertical (9:16)','Sin margen':'No margin','Historia de Instagram (250 px arriba y abajo)':'Instagram Story (250 px top and bottom)','Historia o Reel con anuncio (Meta: 14 % arriba, 35 % abajo)':'Story or Reel ad (Meta: 14 % top, 35 % bottom)','Mostrar la guía del margen en la vista previa':'Show the margin guide in the preview','Zona segura':'Safe zone','Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
+const I18N={'Color del piloto':'Driver colour','Margen seguro en vertical (9:16)':'Safe margin in vertical (9:16)','Sin margen':'No margin','Historia de Instagram (250 px arriba y abajo)':'Instagram Story (250 px top and bottom)','Historia o Reel con anuncio (Meta: 14 % arriba, 35 % abajo)':'Story or Reel ad (Meta: 14 % top, 35 % bottom)','Mostrar la guía del margen en la vista previa':'Show the margin guide in the preview','Zona segura':'Safe zone','Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
 'Opciones':'Options','Tipo de animación':'Animation type','1 · Recorrido del tramo':'1 · Stage route','2 · Comparativa de pilotos':'2 · Driver comparison','3 · Etapa (varios tramos)':'3 · Leg (several stages)',
 'Configurar el tramo':'Set up the stage','Configurar la etapa':'Set up the leg','Cámara suave (encuadre libre)':'Smooth camera (loose framing)','Agregar clima del horario del tramo':'Add weather at stage time','Quitar clima del horario del tramo':'Remove weather at stage time','Agregar clima del horario de largada':'Add weather at start time','Quitar clima del horario de largada':'Remove weather at start time',
 'Recorrido':'Route','Archivo de la carrera (KMZ, KML o GPX)':'Race file (KMZ, KML or GPX)','Tramo dentro del archivo':'Stage in the file','Cargá un archivo primero':'Load a file first',
@@ -1335,7 +1348,7 @@ const I18N={'Margen seguro en vertical (9:16)':'Safe margin in vertical (9:16)',
 // textos del video
 'KM':'KM','ALTITUD':'ELEVATION','PENDIENTE':'GRADIENT','TIEMPO':'TIME','TRAMO':'STAGE','TRAMOS':'STAGES','KM EN TRAMOS':'STAGE KM','ALTITUD MÁX.':'MAX ELEVATION','LARGADA':'START','LLEGADA':'FINISH','PUNTO MÁS ALTO':'HIGHEST POINT','PUNTO MÁS BAJO':'LOWEST POINT','LÍDER':'LEADER',
 'RESUMEN DEL TRAMO':'STAGE SUMMARY','RESULTADO DEL TRAMO':'STAGE RESULT','RESUMEN DE LA ETAPA':'LEG SUMMARY','TRAMOS DE LA ETAPA':'STAGES IN THIS LEG','POSICIONES EN PISTA':'POSITIONS ON TRACK','DISTANCIA AL LLEGAR EL GANADOR':'GAP WHEN THE WINNER FINISHED','PRESENTA':'PRESENTED BY','PRESENTA:':'PRESENTED BY:','SIN RECORRIDO CARGADO':'NO ROUTE LOADED'};
-const I18N_FRAG=[
+const I18N_FRAG=[['Color del piloto #','Driver colour #'],[' se parece al del trazo del tramo; elegí uno más distinto.',' is too close to the stage line colour; pick a more different one.'],['El color de #','The colour of #'],['Hay dos pilotos con colores muy parecidos (#','Two drivers have very similar colours (#'],['); cambiá uno.','); change one.'],
 ['PERFIL DE ALTURA DE CADA TRAMO','ELEVATION PROFILE OF EACH STAGE'],['PERFIL DE ALTURA','ELEVATION PROFILE'],['TONO CLARO: SECTOR RÁPIDO','LIGHT TONE: FAST SECTION'],['TONO INTENSO: SECTOR TRABADO','STRONG TONE: TWISTY SECTION'],['RELIEVE AMPLIADO ×','RELIEF EXAGGERATED ×'],['MAPA PLANO','FLAT MAP'],['IMAGEN: ','IMAGERY: '],['CURVAS DE NIVEL CADA 50 M','CONTOUR LINES EVERY 50 M'],['POSICIONES INTERMEDIAS ILUSTRATIVAS','INTERMEDIATE POSITIONS ARE ILLUSTRATIVE'],['ENLACES EN GRIS PUNTEADO','LIAISONS IN DOTTED GREY'],
 ['cerradas','tight'],['Clima ','Weather '],[' ráfagas de ',' gusts '],['Ráfagas de ','Gusts of '],['Humedad ','Humidity '],['Largada ','Start '],[' · llegada ',' · finish '],['Diferencia largada–llegada: ','Start–finish difference: '],[' a la izquierda',' left'],[' a la derecha',' right'],
 ['Ejemplo cargado: PE 2 del Rally de Traslasierra. Cargá un KMZ, KML o GPX para armar otro tramo.','Example loaded: SS 2 of Rally de Traslasierra. Load a KMZ, KML or GPX to build another stage.'],['Ejemplo cargado: PE 2, 3 y 4 del Rally de Traslasierra. Cargá el KMZ de la carrera para armar otra etapa.','Example loaded: SS 2, 3 and 4 of Rally de Traslasierra. Load the race KMZ to build another leg.'],
