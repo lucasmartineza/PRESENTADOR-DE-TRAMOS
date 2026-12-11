@@ -138,6 +138,7 @@ html,body{height:100%}body{overflow:hidden}
 .lang{margin-left:auto}
 .safeguide{position:absolute;border:2px dashed rgba(255,255,255,.55);box-shadow:0 0 0 9999px rgba(255,60,60,.13);pointer-events:none;z-index:2}.safeguide span{position:absolute;top:4px;left:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.8)}
 .pick .pcol{width:30px;height:22px;padding:0;border:1px solid var(--line);background:none;flex:none;cursor:pointer}
+.side .etr{grid-template-columns:minmax(0,1fr) 100px 92px 40px}.etrev{padding:6px 0;min-width:0}.etrev[aria-pressed=true]{background:var(--yellow);color:#0d0d0f;border-color:var(--yellow)}
 </style>
 </head>
 <body>
@@ -155,6 +156,7 @@ html,body{height:100%}body{overflow:hidden}
     <fieldset><legend>Recorrido</legend>
       <label for="fFile">Archivo de la carrera (KMZ, KML o GPX)<input type="file" id="fFile" accept=".kmz,.kml,.gpx"></label>
       <label for="fTrack">Tramo dentro del archivo<select id="fTrack" disabled><option>Cargá un archivo primero</option></select></label>
+      <div class="row"><button class="btn sm" type="button" id="fRev">⇄ Invertir sentido (largada ↔ llegada)</button></div>
     </fieldset>
     <fieldset><legend>Datos del tramo</legend>
       <label for="fRally">Rally o evento<input type="text" id="fRally"></label>
@@ -1132,10 +1134,21 @@ function simplify(pts,tol){if(pts.length<3)return pts;const la0=pts[0][0],k=mPer
   while(st.length){const[a,b]=st.pop();let md=0,mi=-1;const ax=P[a][0],ay=P[a][1],dx=P[b][0]-ax,dy=P[b][1]-ay,L=dx*dx+dy*dy||1e-9;for(let i=a+1;i<b;i++){let t=((P[i][0]-ax)*dx+(P[i][1]-ay)*dy)/L;t=clamp(t,0,1);const d=Math.hypot(P[i][0]-ax-t*dx,P[i][1]-ay-t*dy);if(d>md){md=d;mi=i}}if(md>tol){keep[mi]=1;st.push([a,mi],[mi,b])}}
   return pts.filter((_,i)=>keep[i])}
 // ---------- lectura de KMZ / KML / GPX ----------
+// ---------- sentido del recorrido: marcas de largada/llegada del archivo ----------
+let KPTS=[];
+const RX_S=/\b(largada|salida|start|inicio|partida|comienzo)\b/i,RX_F=/\b(llegada|finish|meta|fin|final|stop|arribo|end)\b/i,RX_C=/^(LL|FIN|F|L|ST|S)[\s._-]*(SH|SD|PE|PS|SS|TC|ES|P|T)?[\s._-]*\d*$/i;
+function kindOf(n){n=(n||'').trim();if(RX_F.test(n))return'f';if(RX_S.test(n))return's';const first=n.split(/\s+/)[0];for(const x of [n,first]){const m=x.match(RX_C);if(m)return /^(LL|FIN|F)$/i.test(m[1])?'f':'s'}return null}
+function orientTracks(list){if(!KPTS.length)return;const d=(a,b)=>Math.hypot((a[0]-b[0])*110540,(a[1]-b[1])*111320*Math.cos(a[0]*Math.PI/180)),num=t=>{const m=(t||'').match(/(?:PE|SS|TC|ES|PS|SP|P\.E\.)\s*\.?\s*(\d+)/i)||(t||'').match(/\b(\d+)\b/);return m?m[1]:null};
+  for(const t of list){const A=t.pts[0],B=t.pts[t.pts.length-1],nt=num(t.name);const cand=KPTS.filter(p=>p.k&&Math.min(d(p.pt,A),d(p.pt,B))<700);if(!cand.length)continue;
+    const same=nt?cand.filter(p=>num(p.name)===nt):[],use=same.length?same:cand;let v=0;
+    for(const p of use){const nearA=d(p.pt,A)<d(p.pt,B);v+=(p.k==='s')===nearA?1:-1}
+    if(v<0){t.pts.reverse();t.flipped=true}}}
+
 const tags=(el,n)=>[...el.getElementsByTagNameNS('*',n)];
 function parseKML(text){const doc=new DOMParser().parseFromString(text,'application/xml'),out=[];
   for(const pm of tags(doc,'Placemark')){const nm=((tags(pm,'name')[0]||{}).textContent||'').trim();let fd='',pe=pm.parentElement;while(pe){if(/^(Folder|Document)$/.test(pe.localName)){const fn=[...pe.children].find(c=>c.localName==='name');if(fn){fd=fn.textContent.trim();break}}pe=pe.parentElement}
     for(const ls of tags(pm,'LineString')){const c=tags(ls,'coordinates')[0];if(!c)continue;const pts=c.textContent.trim().split(/\s+/).map(s=>s.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);if(pts.length>1)out.push({name:nm,pts,folder:fd})}
+    for(const pt of tags(pm,'Point')){const c=tags(pt,'coordinates')[0];if(!c)continue;const a=c.textContent.trim().split(',').map(Number);if(isFinite(a[0])&&isFinite(a[1]))KPTS.push({name:nm,k:kindOf(nm),pt:[a[1],a[0]]})}
     for(const tr of tags(pm,'Track')){const pts=tags(tr,'coord').map(e=>e.textContent.trim().split(/\s+/).map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);if(pts.length>1)out.push({name:nm,pts,folder:fd})}}
   return out}
 function parseGPX(text){const doc=new DOMParser().parseFromString(text,'application/xml'),out=[];
@@ -1143,11 +1156,11 @@ function parseGPX(text){const doc=new DOMParser().parseFromString(text,'applicat
   for(const t of tags(doc,'trk')){const pts=grab(t,'trkpt');if(pts.length>1)out.push({name:((tags(t,'name')[0]||{}).textContent||'').trim(),pts})}
   for(const t of tags(doc,'rte')){const pts=grab(t,'rtept');if(pts.length>1)out.push({name:((tags(t,'name')[0]||{}).textContent||'').trim(),pts})}
   return out}
-async function readTrackFile(file){const n=file.name.toLowerCase();let list;
+async function readTrackFile(file){KPTS=[];const n=file.name.toLowerCase();let list;
   if(n.endsWith('.kmz')){if(!window.JSZip)throw new Error('No se pudo cargar el lector de KMZ. Probá con el KML.');const zip=await JSZip.loadAsync(file),ks=Object.keys(zip.files).filter(k=>k.toLowerCase().endsWith('.kml'));if(!ks.length)throw new Error('El KMZ no trae ningún KML adentro.');list=[];for(const k of ks)list.push(...parseKML(await zip.files[k].async('string')))}
   else{const text=await file.text();list=n.endsWith('.gpx')?parseGPX(text):parseKML(text)}
-  list=list.map(t=>({name:t.name,pts:t.pts.filter((p,i,a)=>!i||p[0]!==a[i-1][0]||p[1]!==a[i-1][1])})).map(t=>({...t,len:lenOf(t.pts)})).filter(t=>t.len>=200);
-  if(!list.length)throw new Error('No encontré ningún recorrido (línea) de más de 200 m en el archivo.');return list}
+  list=list.map(t=>({name:t.name,folder:t.folder,pts:t.pts.filter((p,i,a)=>!i||p[0]!==a[i-1][0]||p[1]!==a[i-1][1])})).map(t=>({...t,len:lenOf(t.pts)})).filter(t=>t.len>=200);
+  orientTracks(list);if(!list.length)throw new Error('No encontré ningún recorrido (línea) de más de 200 m en el archivo.');return list}
 // ---------- relieve ----------
 function planGrid(LL){let la0=1e9,la1=-1e9,lo0=1e9,lo1=-1e9;for(const p of LL){la0=Math.min(la0,p[0]);la1=Math.max(la1,p[0]);lo0=Math.min(lo0,p[1]);lo1=Math.max(lo1,p[1])}
   const k=mPerLon((la0+la1)/2),dim=Math.max((la1-la0)*mPerLat,(lo1-lo0)*k),pad=clamp(dim*.12,600,2500);la0-=pad/mPerLat;la1+=pad/mPerLat;lo0-=pad/k;lo1+=pad/k;
@@ -1271,16 +1284,18 @@ async function generate(){const btn=$('gen');btn.disabled=true;await applyFonts(
     say(key&&!APP.wx?'Listo. No hay datos de clima para esa fecha: el servicio cubre unos tres meses hacia atrás y 16 días hacia adelante.':'Listo.');
   }catch(e){say(e.message||String(e),true)}btn.disabled=false}
 function fillTracks(){const s=$('fTrack');s.innerHTML='';APP.tracks.forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(t.name||'Recorrido '+(i+1))+' · '+es(t.len/1000,2)+' km';s.appendChild(o)});s.disabled=!APP.tracks.length;if(APP.tracks.length)pickTrack(0)}
-function pickTrack(i){const t=APP.tracks[i];if(!t)return;APP.pending=simplify(t.pts,3);if(t.name){const m=t.name.match(/^\s*((?:PE|SS|TC|PS|SP|ES)\s*\.?\s*\d+)\s*[-–:.]?\s*(.*)$/i);if(m){$('fPe').value=m[1].toUpperCase().replace(/\s*\.?\s*(\d)/,' $1');$('fName').value=m[2]||''}else $('fName').value=t.name}$('fKm').value='';$('fKm').placeholder=es(t.len/1000,2)+' (medida sobre el recorrido)';say('Recorrido elegido: '+(t.name||'sin nombre')+', '+es(t.len/1000,2)+' km. Completá los datos y tocá «Generar animación».')}
+function pickTrack(i){const t=APP.tracks[i];if(!t)return;APP.pending=simplify(t.pts,3);if(t.name){const m=t.name.match(/^\s*((?:PE|SS|TC|PS|SP|ES)\s*\.?\s*\d+)\s*[-–:.]?\s*(.*)$/i);if(m){$('fPe').value=m[1].toUpperCase().replace(/\s*\.?\s*(\d)/,' $1');$('fName').value=m[2]||''}else $('fName').value=t.name}$('fKm').value='';$('fKm').placeholder=es(t.len/1000,2)+' (medida sobre el recorrido)';say('Recorrido elegido: '+(t.name||'sin nombre')+', '+es(t.len/1000,2)+' km. Completá los datos y tocá «Generar animación».'+(t.flipped?' Sentido invertido según las marcas de largada y llegada del archivo.':''))}
 $('fFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{say('Leyendo '+f.name+'…');APP.tracks=await readTrackFile(f);fillTracks();etFromTracks();if(APP.tracks.length>1)say('El archivo trae '+APP.tracks.length+' recorridos. Elegí el tramo en la lista.')}catch(err){say(err.message||String(err),true)}};
 $('fTrack').onchange=e=>pickTrack(+e.target.value);
+function flipItem(it){it.pts.reverse();it.flipped=!it.flipped;const k=+String(it.id).slice(1),t=APP.tracks[k];if(t&&String(it.id)[0]==='f'){t.pts.reverse();t.flipped=it.flipped;if(+$('fTrack').value===k)APP.pending=simplify(t.pts,3)}APP.etGeo=null;say('Sentido invertido: '+(it.pe||it.name||it.raw)+'.');if(APP.eng)RUN(true)}
+$('fRev').onclick=()=>{const k=+$('fTrack').value,t=APP.tracks[k];if(!t){say('Primero cargá el archivo de la carrera (KMZ, KML o GPX) en «Recorrido».',true);return}t.pts.reverse();t.flipped=!t.flipped;APP.pending=simplify(t.pts,3);const it=APP.et&&APP.et.items?APP.et.items.find(x=>x.id==='f'+k):null;if(it){it.pts.reverse();it.flipped=t.flipped}APP.etGeo=null;say('Sentido invertido: ahora larga donde antes llegaba.');if(APP.eng)RUN(true)};
 $('gen').onclick=generate;
 // ---------- etapa: varios tramos ----------
 const ENL_RX=/enlace|liaison|link|road\s*section|transfer|traslado|parque|asistencia|reagrup|\sa\s+CHA?\b|^\s*(F?PE|CH|CHA)\s+\S+\s+a\s/i,PEN_RX=/^\s*(\d+\s*\/\s*\d+|\d+)\s*(?:[-–:.]\s*(.*)|$)/,PE_RX=/^\s*((?:PE|SS|TC|PS|SP|ES)\s*\.?\s*\d+)\s*[-–:.]?\s*(.*)$/i;
 function splitPe(name){const n2=(name||'').match(PEN_RX);if(n2)return{pe:'PE '+n2[1].replace(/\s+/g,''),name:n2[2]||''};const m=(name||'').match(PE_RX);return m?{pe:m[1].toUpperCase().replace(/\s*\.?\s*(\d)/,' $1'),name:m[2]||''}:{pe:'',name:name||''}}
 const decLL=s=>{const v=varints(s),o=[];let la=0,lo=0;for(let i=0;i<v.length;i+=2){la+=v[i];lo+=v[i+1];o.push([la/1e5,lo/1e5])}return o};
 APP.et={src:'file',items:[]};APP.etGeo=null;
-function etFromTracks(){const items=APP.tracks.map((t,i)=>{const s=splitPe(t.name),role=!s.pe&&(ENL_RX.test(t.name||'')||ENL_RX.test(t.folder||''))?'enl':'pe';return{id:'f'+i,raw:t.name||'Recorrido '+(i+1),pe:s.pe,name:s.name||(s.pe?'':(t.name||'Recorrido '+(i+1))),pts:simplify(t.pts,3),len:t.len,role,on:false,km:''}});
+function etFromTracks(){const items=APP.tracks.map((t,i)=>{const s=splitPe(t.name),role=!s.pe&&(ENL_RX.test(t.name||'')||ENL_RX.test(t.folder||''))?'enl':'pe';return{id:'f'+i,raw:t.name||'Recorrido '+(i+1),pe:s.pe,name:s.name||(s.pe?'':(t.name||'Recorrido '+(i+1))),pts:simplify(t.pts,3),len:t.len,role,on:false,km:'',flipped:!!t.flipped}});
   const num=i=>{const m=i.pe.match(/\d+/);return m?+m[0]:1e9},pes=items.filter(i=>i.role==='pe').sort((a,b)=>num(a)-num(b)),ens=items.filter(i=>i.role==='enl');
   pes.slice(0,3).forEach(i=>{i.on=true});ens.forEach(i=>{i.on=true});APP.et={src:'file',items:[...pes,...ens]};APP.etGeo=null;renderEt()}
 function renderEt(){const box=$('etList');box.innerHTML='';
@@ -1290,7 +1305,7 @@ function renderEt(){const box=$('etList');box.innerHTML='';
     const sel=document.createElement('select');sel.id='etr'+i;sel.setAttribute('aria-label','Tipo de recorrido: '+nm.textContent);[['pe','Tramo'],['enl','Enlace']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;sel.appendChild(o)});sel.value=it.role;
     const km=document.createElement('input');km.type='text';km.id='etk'+i;km.inputMode='decimal';km.placeholder='km oficial';km.setAttribute('aria-label','Distancia oficial de '+nm.textContent);km.value=it.km;km.hidden=it.role!=='pe';km.oninput=()=>{it.km=km.value};
     sel.onchange=()=>{it.role=sel.value;km.hidden=it.role!=='pe';APP.etGeo=null;etHint()};
-    row.append(lab,sel,km);box.appendChild(row)});etHint()}
+    const rb=document.createElement('button');rb.type='button';rb.className='btn sm etrev';rb.textContent='⇄';rb.title='Invertir sentido (largada ↔ llegada)';rb.setAttribute('aria-pressed',String(!!it.flipped));rb.onclick=()=>{flipItem(it);rb.setAttribute('aria-pressed',String(!!it.flipped))};row.append(lab,sel,km,rb);box.appendChild(row)});etHint()}
 function etHint(){const n=APP.et.items.filter(i=>i.on&&i.role==='pe').length,e=APP.et.items.filter(i=>i.role==='enl').length;
   $('etLinksMsg').textContent=e?(e+(e>1?' recorridos marcados como enlace.':' recorrido marcado como enlace.')):(!APP.et.items.length?'Cargá el KMZ de la carrera para ver sus tramos y enlaces.':'El archivo no trae enlaces reconocibles; si alguno lo es, marcalo como «Enlace» en la lista.');
   $('etMsg').textContent=!APP.et.items.length?'':n<2?'Tildá al menos dos tramos.':n>6?'Máximo seis tramos por animación: destildá alguno.':n+' tramos elegidos. Se dibujan en el orden de la lista.'}
@@ -1320,7 +1335,7 @@ $('fLook').addEventListener('change',()=>{const f=FONT_SUGGEST[$('fLook').value]
 
 // ---------- idioma (castellano / inglés) ----------
 var LANG='es';try{LANG=localStorage.getItem('pt_lang')||'es'}catch(e){}
-const I18N={'Color del piloto':'Driver colour','Margen seguro en vertical (9:16)':'Safe margin in vertical (9:16)','Sin margen':'No margin','Historia de Instagram (250 px arriba y abajo)':'Instagram Story (250 px top and bottom)','Historia o Reel con anuncio (Meta: 14 % arriba, 35 % abajo)':'Story or Reel ad (Meta: 14 % top, 35 % bottom)','Mostrar la guía del margen en la vista previa':'Show the margin guide in the preview','Zona segura':'Safe zone','Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
+const I18N={'⇄ Invertir sentido (largada ↔ llegada)':'⇄ Reverse direction (start ↔ finish)','Invertir sentido (largada ↔ llegada)':'Reverse direction (start ↔ finish)','Sentido invertido: ahora larga donde antes llegaba.':'Direction reversed: it now starts where it used to finish.','Color del piloto':'Driver colour','Margen seguro en vertical (9:16)':'Safe margin in vertical (9:16)','Sin margen':'No margin','Historia de Instagram (250 px arriba y abajo)':'Instagram Story (250 px top and bottom)','Historia o Reel con anuncio (Meta: 14 % arriba, 35 % abajo)':'Story or Reel ad (Meta: 14 % top, 35 % bottom)','Mostrar la guía del margen en la vista previa':'Show the margin guide in the preview','Zona segura':'Safe zone','Satelital (ortofoto)':'Satellite (orthophoto)','Ortográfica (sin perspectiva)':'Orthographic (no perspective)','Bajando la imagen satelital…':'Downloading satellite imagery…','No pude bajar la imagen satelital; se usa el relieve sin foto.':'Could not download the satellite imagery; using the relief without photo.',
 'Opciones':'Options','Tipo de animación':'Animation type','1 · Recorrido del tramo':'1 · Stage route','2 · Comparativa de pilotos':'2 · Driver comparison','3 · Etapa (varios tramos)':'3 · Leg (several stages)',
 'Configurar el tramo':'Set up the stage','Configurar la etapa':'Set up the leg','Cámara suave (encuadre libre)':'Smooth camera (loose framing)','Agregar clima del horario del tramo':'Add weather at stage time','Quitar clima del horario del tramo':'Remove weather at stage time','Agregar clima del horario de largada':'Add weather at start time','Quitar clima del horario de largada':'Remove weather at start time',
 'Recorrido':'Route','Archivo de la carrera (KMZ, KML o GPX)':'Race file (KMZ, KML or GPX)','Tramo dentro del archivo':'Stage in the file','Cargá un archivo primero':'Load a file first',
@@ -1348,7 +1363,7 @@ const I18N={'Color del piloto':'Driver colour','Margen seguro en vertical (9:16)
 // textos del video
 'KM':'KM','ALTITUD':'ELEVATION','PENDIENTE':'GRADIENT','TIEMPO':'TIME','TRAMO':'STAGE','TRAMOS':'STAGES','KM EN TRAMOS':'STAGE KM','ALTITUD MÁX.':'MAX ELEVATION','LARGADA':'START','LLEGADA':'FINISH','PUNTO MÁS ALTO':'HIGHEST POINT','PUNTO MÁS BAJO':'LOWEST POINT','LÍDER':'LEADER',
 'RESUMEN DEL TRAMO':'STAGE SUMMARY','RESULTADO DEL TRAMO':'STAGE RESULT','RESUMEN DE LA ETAPA':'LEG SUMMARY','TRAMOS DE LA ETAPA':'STAGES IN THIS LEG','POSICIONES EN PISTA':'POSITIONS ON TRACK','DISTANCIA AL LLEGAR EL GANADOR':'GAP WHEN THE WINNER FINISHED','PRESENTA':'PRESENTED BY','PRESENTA:':'PRESENTED BY:','SIN RECORRIDO CARGADO':'NO ROUTE LOADED'};
-const I18N_FRAG=[['Color del piloto #','Driver colour #'],[' se parece al del trazo del tramo; elegí uno más distinto.',' is too close to the stage line colour; pick a more different one.'],['El color de #','The colour of #'],['Hay dos pilotos con colores muy parecidos (#','Two drivers have very similar colours (#'],['); cambiá uno.','); change one.'],
+const I18N_FRAG=[[' Sentido invertido según las marcas de largada y llegada del archivo.',' Direction reversed using the start and finish markers in the file.'],['Sentido invertido: ','Direction reversed: '],['Color del piloto #','Driver colour #'],[' se parece al del trazo del tramo; elegí uno más distinto.',' is too close to the stage line colour; pick a more different one.'],['El color de #','The colour of #'],['Hay dos pilotos con colores muy parecidos (#','Two drivers have very similar colours (#'],['); cambiá uno.','); change one.'],
 ['PERFIL DE ALTURA DE CADA TRAMO','ELEVATION PROFILE OF EACH STAGE'],['PERFIL DE ALTURA','ELEVATION PROFILE'],['TONO CLARO: SECTOR RÁPIDO','LIGHT TONE: FAST SECTION'],['TONO INTENSO: SECTOR TRABADO','STRONG TONE: TWISTY SECTION'],['RELIEVE AMPLIADO ×','RELIEF EXAGGERATED ×'],['MAPA PLANO','FLAT MAP'],['IMAGEN: ','IMAGERY: '],['CURVAS DE NIVEL CADA 50 M','CONTOUR LINES EVERY 50 M'],['POSICIONES INTERMEDIAS ILUSTRATIVAS','INTERMEDIATE POSITIONS ARE ILLUSTRATIVE'],['ENLACES EN GRIS PUNTEADO','LIAISONS IN DOTTED GREY'],
 ['cerradas','tight'],['Clima ','Weather '],[' ráfagas de ',' gusts '],['Ráfagas de ','Gusts of '],['Humedad ','Humidity '],['Largada ','Start '],[' · llegada ',' · finish '],['Diferencia largada–llegada: ','Start–finish difference: '],[' a la izquierda',' left'],[' a la derecha',' right'],
 ['Ejemplo cargado: PE 2 del Rally de Traslasierra. Cargá un KMZ, KML o GPX para armar otro tramo.','Example loaded: SS 2 of Rally de Traslasierra. Load a KMZ, KML or GPX to build another stage.'],['Ejemplo cargado: PE 2, 3 y 4 del Rally de Traslasierra. Cargá el KMZ de la carrera para armar otra etapa.','Example loaded: SS 2, 3 and 4 of Rally de Traslasierra. Load the race KMZ to build another leg.'],
