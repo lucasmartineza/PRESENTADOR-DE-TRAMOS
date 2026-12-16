@@ -1145,12 +1145,27 @@ function orientTracks(list){if(!KPTS.length)return;const d=(a,b)=>Math.hypot((a[
     if(v<0){t.pts.reverse();t.flipped=true}}}
 
 const tags=(el,n)=>[...el.getElementsByTagNameNS('*',n)];
-function parseKML(text){const doc=new DOMParser().parseFromString(text,'application/xml'),out=[];
+function parseKMLdom(text){const doc=new DOMParser().parseFromString(text,'application/xml'),out=[];
   for(const pm of tags(doc,'Placemark')){const nm=((tags(pm,'name')[0]||{}).textContent||'').trim();let fd='',pe=pm.parentElement;while(pe){if(/^(Folder|Document)$/.test(pe.localName)){const fn=[...pe.children].find(c=>c.localName==='name');if(fn){fd=fn.textContent.trim();break}}pe=pe.parentElement}
     for(const ls of tags(pm,'LineString')){const c=tags(ls,'coordinates')[0];if(!c)continue;const pts=c.textContent.trim().split(/\s+/).map(s=>s.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);if(pts.length>1)out.push({name:nm,pts,folder:fd})}
     for(const pt of tags(pm,'Point')){const c=tags(pt,'coordinates')[0];if(!c)continue;const a=c.textContent.trim().split(',').map(Number);if(isFinite(a[0])&&isFinite(a[1]))KPTS.push({name:nm,k:kindOf(nm),pt:[a[1],a[0]]})}
     for(const tr of tags(pm,'Track')){const pts=tags(tr,'coord').map(e=>e.textContent.trim().split(/\s+/).map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);if(pts.length>1)out.push({name:nm,pts,folder:fd})}}
   return out}
+
+// lectura tolerante: si el KML trae errores de escritura (una "&" suelta, etc.) algunos navegadores cortan la lectura ahí
+function parseKMLloose(text){const out=[],tk=/<(\/?)(?:[\w-]+:)?(Folder|Document|Placemark)\b[^>]*?(\/?)>/g,stack=[],clean=x=>x.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").trim();
+  const nameAt=i=>{const m=text.slice(i,i+4000).match(/^\s*(?:<!--[\s\S]*?-->\s*)*<(?:[\w-]+:)?name\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?name>/);return m?clean(m[1]):''};
+  const num=a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1]);let m;
+  while((m=tk.exec(text))){const close=m[1]==='/',tag=m[2];if(m[3])continue;
+    if(tag!=='Placemark'){if(close)stack.pop();else stack.push(nameAt(tk.lastIndex));continue}
+    if(close)continue;const end=text.indexOf('Placemark>',tk.lastIndex);const body=text.slice(tk.lastIndex,end<0?text.length:end);if(end>=0)tk.lastIndex=end;
+    const nmM=body.match(/<(?:[\w-]+:)?name\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?name>/),nm=nmM?clean(nmM[1]):'',fd=[...stack].reverse().find(x=>x)||'';
+    for(const c of body.matchAll(/<(?:[\w-]+:)?LineString\b[\s\S]*?<(?:[\w-]+:)?coordinates\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?coordinates>/g)){const pts=c[1].trim().split(/\s+/).map(x=>x.split(',').map(Number)).filter(num).map(a=>[a[1],a[0]]);if(pts.length>1)out.push({name:nm,pts,folder:fd})}
+    for(const c of body.matchAll(/<(?:[\w-]+:)?Point\b[\s\S]*?<(?:[\w-]+:)?coordinates\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?coordinates>/g)){const a=c[1].trim().split(',').map(Number);if(num(a))KPTS.push({name:nm,k:kindOf(nm),pt:[a[1],a[0]]})}
+    const tc=[...body.matchAll(/<(?:[\w-]+:)?coord\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?coord>/g)].map(c=>c[1].trim().split(/\s+/).map(Number)).filter(num).map(a=>[a[1],a[0]]);if(tc.length>1)out.push({name:nm,pts:tc,folder:fd})}
+  return out}
+function parseKML(text){const k0=KPTS.length;let a=[];try{a=parseKMLdom(text)}catch(e){}const kd=KPTS.splice(k0);let b=[];try{b=parseKMLloose(text)}catch(e){}const kl=KPTS.splice(k0);
+  if(b.length>a.length){KPTS.push(...kl);return b}KPTS.push(...kd);return a}
 function parseGPX(text){const doc=new DOMParser().parseFromString(text,'application/xml'),out=[];
   const grab=(el,tag)=>tags(el,tag).map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]).filter(a=>isFinite(a[0])&&isFinite(a[1]));
   for(const t of tags(doc,'trk')){const pts=grab(t,'trkpt');if(pts.length>1)out.push({name:((tags(t,'name')[0]||{}).textContent||'').trim(),pts})}
